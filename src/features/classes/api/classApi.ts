@@ -158,9 +158,12 @@ export async function downloadStudentMaterial(
     throw new Error("This file URL is outside the LMS API origin.");
   }
   const basePath = base.pathname.replace(/\/$/, "");
-  const apiPath = file.pathname.startsWith(`${basePath}/`)
-    ? file.pathname.slice(basePath.length)
-    : file.pathname;
+  let apiPath = file.pathname;
+  if (apiPath.startsWith(`${basePath}/`)) {
+    apiPath = apiPath.slice(basePath.length);
+  } else if (basePath.endsWith("/api/v1") && apiPath.startsWith("/api/v1/")) {
+    apiPath = apiPath.slice("/api/v1".length);
+  }
   if (!apiPath.startsWith("/materials/files/")) {
     throw new Error("This file URL is outside the LMS material download endpoint.");
   }
