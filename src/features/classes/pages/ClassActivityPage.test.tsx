@@ -5,9 +5,11 @@ import { ApiError } from "@/api/apiError";
 import type { ClassOutlineResponse } from "../types";
 
 const getClassOutline = vi.hoisted(() => vi.fn());
+const getClassDetails = vi.hoisted(() => vi.fn());
 
 vi.mock("../api/classApi", () => ({
   getClassOutline,
+  getClassDetails,
 }));
 
 vi.mock("./QuizActivityPage", () => ({
@@ -92,6 +94,7 @@ function renderAt(path: string, extraLink?: { to: string; label: string }) {
 describe("ClassActivityPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getClassDetails.mockResolvedValue({ class_id: "class-1", status: "ACTIVE" });
   });
 
   it("loads a published QUIZ activity via the authorized class outline", async () => {
