@@ -305,7 +305,20 @@ export default function AdminContentReportsPage() {
                   {items.map((report) => (
                     <tr key={report.report_id} className={selectedReportId === report.report_id ? 'is-selected' : undefined}>
                       <td>
-                        <div className="admin-mono">{report.report_id}</div>
+                        {report.target_title && (
+                          <div><strong>{report.target_title}</strong></div>
+                        )}
+                        {report.class_title && (
+                          <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+                            Class: {report.class_title}
+                          </Typography.Text>
+                        )}
+                        {report.reporter_name && (
+                          <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+                            Reported by: {report.reporter_name}
+                          </Typography.Text>
+                        )}
+                        <div className="admin-mono" style={{ fontSize: 12 }}>{report.report_id}</div>
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>
                           Content: <span className="admin-mono">{report.content_id}</span>
                         </Typography.Text>
@@ -395,7 +408,17 @@ export default function AdminContentReportsPage() {
               </Descriptions.Item>
               <Descriptions.Item label="Content Type">{activeReport.content_type}</Descriptions.Item>
               <Descriptions.Item label="Reason">{activeReport.reason}</Descriptions.Item>
-              <Descriptions.Item label="Reporter ID">
+              <Descriptions.Item label="Reporter">
+                {activeReport.reporter_name && (
+                  <div>
+                    <strong>{activeReport.reporter_name}</strong>
+                    {activeReport.reporter_email && (
+                      <Typography.Text type="secondary" style={{ marginLeft: 6, fontSize: 12 }}>
+                        {activeReport.reporter_email}
+                      </Typography.Text>
+                    )}
+                  </div>
+                )}
                 <span className="admin-mono">{activeReport.reporter_id}</span>
               </Descriptions.Item>
               <Descriptions.Item label="Content ID">
@@ -403,7 +426,21 @@ export default function AdminContentReportsPage() {
               </Descriptions.Item>
               <Descriptions.Item label="Created">{formatAdminTimestamp(activeReport.created_at)}</Descriptions.Item>
               <Descriptions.Item label="Reviewed By">
-                {activeReport.reviewed_by ? <span className="admin-mono">{activeReport.reviewed_by}</span> : 'Not yet reviewed'}
+                {activeReport.reviewed_by ? (
+                  <>
+                    {activeReport.reviewed_by_name && (
+                      <div>
+                        <strong>{activeReport.reviewed_by_name}</strong>
+                        {activeReport.reviewed_by_email && (
+                          <Typography.Text type="secondary" style={{ marginLeft: 6, fontSize: 12 }}>
+                            {activeReport.reviewed_by_email}
+                          </Typography.Text>
+                        )}
+                      </div>
+                    )}
+                    <span className="admin-mono">{activeReport.reviewed_by}</span>
+                  </>
+                ) : 'Not yet reviewed'}
               </Descriptions.Item>
               <Descriptions.Item label="Reviewed At">
                 {formatAdminTimestamp(activeReport.reviewed_at, 'Not yet reviewed')}
@@ -443,17 +480,29 @@ export default function AdminContentReportsPage() {
                       <Descriptions.Item label="Class Status">{activeReport.target.class_status}</Descriptions.Item>
                     )}
                     {activeReport.target.class_id !== null && (
-                      <Descriptions.Item label="Class ID">
+                      <Descriptions.Item label="Class">
+                        {activeReport.target.class_title && <div><strong>{activeReport.target.class_title}</strong></div>}
                         <span className="admin-mono">{activeReport.target.class_id}</span>
                       </Descriptions.Item>
                     )}
                     {activeReport.target.lesson_id !== null && (
-                      <Descriptions.Item label="Lesson ID">
+                      <Descriptions.Item label="Lesson">
+                        {activeReport.target.lesson_title && <div><strong>{activeReport.target.lesson_title}</strong></div>}
                         <span className="admin-mono">{activeReport.target.lesson_id}</span>
                       </Descriptions.Item>
                     )}
                     {activeReport.target.author_id !== null && (
-                      <Descriptions.Item label="Author ID">
+                      <Descriptions.Item label="Author">
+                        {activeReport.target.author_name && (
+                          <div>
+                            <strong>{activeReport.target.author_name}</strong>
+                            {activeReport.target.author_email && (
+                              <Typography.Text type="secondary" style={{ marginLeft: 6, fontSize: 12 }}>
+                                {activeReport.target.author_email}
+                              </Typography.Text>
+                            )}
+                          </div>
+                        )}
                         <span className="admin-mono">{activeReport.target.author_id}</span>
                       </Descriptions.Item>
                     )}

@@ -54,9 +54,15 @@ export function decodeAdminUserPage(raw: unknown, endpoint: string): AdminUserPa
   return { ...page, last: raw.last }
 }
 
+const optionalNullable = (value: unknown, guard: (input: unknown) => boolean) => value === undefined || nullable(value, guard)
+
 function decodeTarget(raw: unknown, endpoint: string, contentId: string): ModerationTarget {
   if (!isRecord(raw) || raw.content_id !== contentId || !nullable(raw.class_id, isUuid)
-    || !nullable(raw.lesson_id, isUuid) || !nullable(raw.author_id, isUuid) || !nullable(raw.parent_id, isUuid)
+    || !optionalNullable(raw.class_title, isString)
+    || !nullable(raw.lesson_id, isUuid) || !optionalNullable(raw.lesson_title, isString)
+    || !nullable(raw.author_id, isUuid) || !optionalNullable(raw.author_name, isString)
+    || !optionalNullable(raw.author_email, isString)
+    || !nullable(raw.parent_id, isUuid)
     || !nullable(raw.title, isString) || !nullable(raw.content, isString)
     || !nullable(raw.material_type, v => member(v, ['DOCUMENT', 'VIDEO', 'TEXT', 'URL']))
     || !nullable(raw.visibility, v => member(v, ['PUBLISHED', 'HIDDEN']))
@@ -64,25 +70,59 @@ function decodeTarget(raw: unknown, endpoint: string, contentId: string): Modera
     || !nullable(raw.file_url, isString) || !nullable(raw.file_available, v => typeof v === 'boolean')) {
     return invalidAdminResponse(endpoint)
   }
-  return { content_id: contentId, class_id: raw.class_id, lesson_id: raw.lesson_id, author_id: raw.author_id,
-    parent_id: raw.parent_id, title: raw.title, content: raw.content, material_type: raw.material_type,
-    visibility: raw.visibility, class_status: raw.class_status, file_url: raw.file_url,
-    file_available: raw.file_available } as ModerationTarget
+  return {
+    content_id: contentId,
+    class_id: raw.class_id,
+    ...(raw.class_title !== undefined ? { class_title: raw.class_title } : {}),
+    lesson_id: raw.lesson_id,
+    ...(raw.lesson_title !== undefined ? { lesson_title: raw.lesson_title } : {}),
+    author_id: raw.author_id,
+    ...(raw.author_name !== undefined ? { author_name: raw.author_name } : {}),
+    ...(raw.author_email !== undefined ? { author_email: raw.author_email } : {}),
+    parent_id: raw.parent_id,
+    title: raw.title,
+    content: raw.content,
+    material_type: raw.material_type,
+    visibility: raw.visibility,
+    class_status: raw.class_status,
+    file_url: raw.file_url,
+    file_available: raw.file_available,
+  } as ModerationTarget
 }
 
 export function decodeContentReport(raw: unknown, endpoint: string, expectedId?: string): AdminContentReport {
   if (!isRecord(raw) || !isUuid(raw.report_id) || (expectedId && raw.report_id.toLowerCase() !== expectedId.toLowerCase())
-    || !isUuid(raw.reporter_id) || !isUuid(raw.content_id) || !member(raw.content_type, ['DISCUSSION', 'MATERIAL'])
+    || !isUuid(raw.reporter_id) || !optionalNullable(raw.reporter_name, isString) || !optionalNullable(raw.reporter_email, isString)
+    || !isUuid(raw.content_id) || !optionalNullable(raw.target_title, isString)
+    || !optionalNullable(raw.class_id, isUuid) || !optionalNullable(raw.class_title, isString)
+    || !member(raw.content_type, ['DISCUSSION', 'MATERIAL'])
     || !member(raw.reason, ['SPAM', 'HARASSMENT', 'INAPPROPRIATE', 'OTHER'])
     || !nullable(raw.description, isString) || !member(raw.status, STATUSES)
-    || !nullable(raw.reviewed_by, isUuid) || !nullable(raw.reviewed_at, isTimestamp)
+    || !nullable(raw.reviewed_by, isUuid) || !optionalNullable(raw.reviewed_by_name, isString)
+    || !optionalNullable(raw.reviewed_by_email, isString) || !nullable(raw.reviewed_at, isTimestamp)
     || !isTimestamp(raw.created_at) || typeof raw.target_available !== 'boolean'
     || (raw.target != null && !raw.target_available)) return invalidAdminResponse(endpoint)
-  return { report_id: raw.report_id, reporter_id: raw.reporter_id, content_id: raw.content_id,
-    content_type: raw.content_type, reason: raw.reason, description: raw.description as string | null,
-    status: raw.status, reviewed_by: raw.reviewed_by as string | null, reviewed_at: raw.reviewed_at as string | null,
-    created_at: raw.created_at, target_available: raw.target_available,
-    ...(raw.target == null ? {} : { target: decodeTarget(raw.target, endpoint, raw.content_id) }) }
+  return {
+    report_id: raw.report_id,
+    reporter_id: raw.reporter_id,
+    ...(raw.reporter_name !== undefined ? { reporter_name: raw.reporter_name as string | null } : {}),
+    ...(raw.reporter_email !== undefined ? { reporter_email: raw.reporter_email as string | null } : {}),
+    content_id: raw.content_id,
+    ...(raw.target_title !== undefined ? { target_title: raw.target_title as string | null } : {}),
+    ...(raw.class_id !== undefined ? { class_id: raw.class_id as string | null } : {}),
+    ...(raw.class_title !== undefined ? { class_title: raw.class_title as string | null } : {}),
+    content_type: raw.content_type,
+    reason: raw.reason,
+    description: raw.description as string | null,
+    status: raw.status,
+    reviewed_by: raw.reviewed_by as string | null,
+    ...(raw.reviewed_by_name !== undefined ? { reviewed_by_name: raw.reviewed_by_name as string | null } : {}),
+    ...(raw.reviewed_by_email !== undefined ? { reviewed_by_email: raw.reviewed_by_email as string | null } : {}),
+    reviewed_at: raw.reviewed_at as string | null,
+    created_at: raw.created_at,
+    target_available: raw.target_available,
+    ...(raw.target == null ? {} : { target: decodeTarget(raw.target, endpoint, raw.content_id) }),
+  }
 }
 
 const REPORT_COUNTS = {
@@ -121,7 +161,10 @@ export function decodeOperationalReport<K extends ReportType>(raw: unknown, endp
 export function decodeAuditLog(raw: unknown, endpoint: string, expectedId?: string): AuditLog {
   if (!isRecord(raw) || !isUuid(raw.audit_log_id)
     || (expectedId && raw.audit_log_id.toLowerCase() !== expectedId.toLowerCase())
-    || !isUuid(raw.actor_id) || !isUuid(raw.entity_id) || !isNonEmptyString(raw.action)
+    || !isUuid(raw.actor_id) || !optionalNullable(raw.actor_name, isString)
+    || !isUuid(raw.entity_id) || !optionalNullable(raw.entity_label, isString)
+    || (raw.labels_are_current !== undefined && typeof raw.labels_are_current !== 'boolean')
+    || !isNonEmptyString(raw.action)
     || !isNonEmptyString(raw.entity_type) || !isTimestamp(raw.created_at) || !isRecord(raw.details)) {
     return invalidAdminResponse(endpoint)
   }
@@ -134,6 +177,16 @@ export function decodeAuditLog(raw: unknown, endpoint: string, expectedId?: stri
       ? snapshot(details.before) && snapshot(details.after)
       : raw.action === 'REPORTED_CONTENT_REVIEWED' && statusSnapshot(details.before) && statusSnapshot(details.after))
   if (!valid) return invalidAdminResponse(endpoint)
-  return { audit_log_id: raw.audit_log_id, actor_id: raw.actor_id, action: raw.action, entity_type: raw.entity_type,
-    entity_id: raw.entity_id, details: details as unknown as AuditLog['details'], created_at: raw.created_at }
+  return {
+    audit_log_id: raw.audit_log_id,
+    actor_id: raw.actor_id,
+    ...(raw.actor_name !== undefined ? { actor_name: raw.actor_name as string | null } : {}),
+    action: raw.action,
+    entity_type: raw.entity_type,
+    entity_id: raw.entity_id,
+    ...(raw.entity_label !== undefined ? { entity_label: raw.entity_label as string | null } : {}),
+    ...(raw.labels_are_current !== undefined ? { labels_are_current: raw.labels_are_current } : {}),
+    details: details as unknown as AuditLog['details'],
+    created_at: raw.created_at,
+  }
 }

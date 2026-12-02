@@ -271,4 +271,51 @@ describe('AdminContentReportsPage', () => {
       expect(within(drawer).queryByRole('button', { name: /Download reported file/i })).not.toBeInTheDocument()
     } finally { view.close() }
   })
+
+  it('displays readable target, class, reporter, author, and reviewer labels while keeping UUIDs visible (F16)', async () => {
+    const readableReport = contentReport({
+      target_title: 'Week 2 Discussion Thread',
+      class_title: 'Software Engineering 101',
+      reporter_name: 'Student Clara',
+      reporter_email: 'clara@example.test',
+      reviewed_by: USER_ID,
+      reviewed_by_name: 'Admin Ada',
+      reviewed_by_email: 'ada@example.test',
+      reviewed_at: timestamp,
+      status: 'RESOLVED',
+    })
+    const readableDetail = {
+      ...readableReport,
+      target: moderationTarget({
+        title: 'Week 2 Discussion Thread',
+        class_title: 'Software Engineering 101',
+        lesson_id: OTHER_ID,
+        lesson_title: 'Lesson 1 - Modeling',
+        author_name: 'Student David',
+        author_email: 'david@example.test',
+      }),
+    }
+
+    server.use(
+      http.get(`${BASE}/admin/users/${USER_ID}`, () => HttpResponse.json(adminUser())),
+      http.get(`${BASE}/admin/content-reports`, () => HttpResponse.json(page([readableReport]))),
+      http.get(`${BASE}/admin/content-reports/${REPORT_ID}`, () => HttpResponse.json(readableDetail)),
+    )
+
+    const view = mountReportsPage()
+    try {
+      expect(await screen.findByText('Week 2 Discussion Thread')).toBeInTheDocument()
+      expect(screen.getByText(/Class: Software Engineering 101/)).toBeInTheDocument()
+      expect(screen.getByText(/Reported by: Student Clara/)).toBeInTheDocument()
+      expect(screen.getByText(REPORT_ID)).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Review' }))
+      const drawer = await screen.findByRole('dialog')
+      expect(await within(drawer).findByText('Student Clara')).toBeInTheDocument()
+      expect(within(drawer).getByText('Admin Ada')).toBeInTheDocument()
+      expect(within(drawer).getByText('Student David')).toBeInTheDocument()
+      expect(within(drawer).getByText('Lesson 1 - Modeling')).toBeInTheDocument()
+      expect(within(drawer).getByText(REPORT_ID)).toBeInTheDocument()
+    } finally { view.close() }
+  })
 })
