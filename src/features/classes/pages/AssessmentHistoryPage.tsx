@@ -37,13 +37,18 @@ export default function AssessmentHistoryPage() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getStudentClassesPage({ page: 1, size: 100 }, controller.signal)
-      .then((res) => {
-        if (!controller.signal.aborted) {
-          setClasses(res.items);
-        }
-      })
-      .catch(() => undefined);
+    async function loadClasses() {
+      const options: StudentClassSummary[] = [];
+      let totalPages = 1;
+      for (let page = 1; page <= totalPages; page++) {
+        const result = await getStudentClassesPage({ page, size: 100 }, controller.signal);
+        if (controller.signal.aborted) return;
+        options.push(...result.items.filter((item) => item.membership_status === "ACTIVE"));
+        totalPages = result.total_pages;
+      }
+      setClasses(options);
+    }
+    void loadClasses().catch(() => undefined);
     return () => controller.abort();
   }, []);
 
@@ -132,6 +137,7 @@ export default function AssessmentHistoryPage() {
             aria-label="Filter by class"
             value={classFilter}
             options={classOptions}
+            showSearch={{ optionFilterProp: "label" }}
             style={{ minWidth: 240 }}
             onChange={(value) => {
               setClassFilter(value);

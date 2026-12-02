@@ -141,3 +141,51 @@ it('filters by assessment type and opens the quiz result drawer (F12)', async ()
   expect(await screen.findByText('Quiz result · Quiz 1')).toBeInTheDocument();
   expect(await screen.findByText('Passed')).toBeInTheDocument();
 });
+
+it('filters by an archived class beyond the first 100 memberships', async () => {
+  const classPages: number[] = [];
+  const requestedClassIds: Array<string | null> = [];
+  const classItem = (id: string, code: string, title: string) => ({
+    class_id: id,
+    class_code: code,
+    title,
+    class_status: 'ACTIVE',
+    membership_status: 'ACTIVE',
+  });
+  const firstPage = Array.from({ length: 99 }, (_, index) =>
+    classItem(`class-${index}`, `CS${index}`, `Course ${index}`),
+  );
+  server.use(
+    http.get('http://localhost:8081/api/v1/me/classes', ({ request }) => {
+      const page = Number(new URL(request.url).searchParams.get('page'));
+      classPages.push(page);
+      const items = page === 1
+        ? [...firstPage, { ...classItem('pending', 'PEND', 'Pending Course'), membership_status: 'PENDING' }]
+        : [{ ...classItem('archived', 'CS101', 'Capstone'), class_status: 'ARCHIVED' }];
+      return HttpResponse.json({ items, page, size: 100, total_items: 101, total_pages: 2 });
+    }),
+    http.get(endpoint, ({ request }) => {
+      const classId = new URL(request.url).searchParams.get('class_id');
+      requestedClassIds.push(classId);
+      const items = classId === 'archived'
+        ? [{ ...row(101), class_id: classId, class_title: 'Capstone', class_status: 'ARCHIVED' }]
+        : [];
+      return HttpResponse.json({ items, page: 1, size: 20, total_items: items.length, total_pages: items.length });
+    }),
+  );
+
+  show();
+  await waitFor(() => expect(classPages).toEqual([1, 2]));
+
+  const filter = screen.getByRole('combobox', { name: 'Filter by class' });
+  fireEvent.mouseDown(filter);
+  fireEvent.change(filter, { target: { value: 'Capstone' } });
+  await screen.findByText('CS101 · Capstone (Archived)');
+  fireEvent.change(filter, { target: { value: 'Pending Course' } });
+  expect(await screen.findAllByText('No data')).not.toHaveLength(0);
+  fireEvent.change(filter, { target: { value: 'Capstone' } });
+  fireEvent.click(await screen.findByText('CS101 · Capstone (Archived)'));
+
+  expect(await screen.findByText('Quiz 101')).toBeInTheDocument();
+  expect(requestedClassIds).toEqual([null, 'archived']);
+});
