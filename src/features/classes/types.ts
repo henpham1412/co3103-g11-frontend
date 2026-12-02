@@ -41,6 +41,37 @@ export interface CurrentMembership {
 
 // /me/classes returns class summaries, not the membership mutation response.
 // Only ACTIVE and PENDING memberships are included by this endpoint.
+export interface StudentClassSummary {
+  class_id: string;
+  class_code: string;
+  title: string;
+  description?: string | null;
+  prerequisites_description?: string | null;
+  thumbnail_url?: string | null;
+  enrollment_policy?: EnrollmentPolicy;
+  class_status: "ACTIVE" | "ARCHIVED";
+  membership_status: "ACTIVE" | "PENDING";
+  tutor: {
+    user_id: string;
+    full_name: string;
+    email?: string | null;
+  };
+  progress: {
+    completed_lessons: number;
+    eligible_lessons: number;
+    progress_percentage: number;
+    status: LearningProgressStatus;
+  } | null;
+}
+
+export interface StudentClassesPage {
+  items: StudentClassSummary[];
+  page: number;
+  size: number;
+  total_items: number;
+  total_pages: number;
+}
+
 export interface CurrentMembershipPage {
   items: { class_id: string; membership_status: "ACTIVE" | "PENDING" }[];
   page: number;

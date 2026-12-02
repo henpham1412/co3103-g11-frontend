@@ -9,6 +9,7 @@ import type {
   CurrentMembershipPage,
   EnrollmentPolicy,
   MembershipActionResponse,
+  StudentClassesPage,
 } from "../types";
 
 export interface ClassCatalogQuery {
@@ -24,6 +25,17 @@ export async function getClassCatalog(
   signal?: AbortSignal,
 ): Promise<ClassCatalogResponse> {
   const response = await lmsClient.get<ClassCatalogResponse>("/classes", {
+    params: query,
+    signal,
+  });
+  return response.data;
+}
+
+export async function getStudentClassesPage(
+  query: { page?: number; size?: number; status?: "ACTIVE" | "ARCHIVED" } = {},
+  signal?: AbortSignal,
+): Promise<StudentClassesPage> {
+  const response = await lmsClient.get<StudentClassesPage>("/me/classes", {
     params: query,
     signal,
   });

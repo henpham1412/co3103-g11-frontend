@@ -1,5 +1,5 @@
 import { useAuth } from '@/hooks/useAuth'
-import AdminEntry from '@/features/admin/AdminEntry'
+import LmsWorkspaceEntry from '@/features/auth/components/LmsWorkspaceEntry'
 
 export default function App() {
   const { state } = useAuth()
@@ -32,8 +32,8 @@ export default function App() {
         <section className="app-card" aria-labelledby="platform-title">
           <h2 id="platform-title">Platform status</h2>
           <p className="app-platform-status">Signed in</p>
-          <p>You have access to your authenticated workspace. Course and tutoring features will appear here as they become available.</p>
-          <AdminEntry />
+          <p>Use your authorized LMS workspace below, or open Account Profile from the top-right menu.</p>
+          <LmsWorkspaceEntry />
         </section>
       </div>
     </>

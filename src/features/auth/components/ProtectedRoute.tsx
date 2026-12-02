@@ -7,6 +7,9 @@ export function ProtectedRoute() {
   const location = useLocation()
 
   if (state.status === 'initializing' || state.status === 'restore-error') return <AuthSessionState />
-  if (state.status === 'anonymous') return <Navigate to="/login" replace state={{ from: location }} />
+  if (state.status === 'anonymous') {
+    if (state.reason === 'signed-out') return <Navigate to="/login" replace />
+    return <Navigate to="/login" replace state={{ from: location }} />
+  }
   return <Outlet />
 }

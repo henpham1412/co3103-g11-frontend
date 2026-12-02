@@ -66,7 +66,15 @@ export function installAuthInterceptors(options: AuthInterceptorOptions): () => 
       return config
     })
 
-    const responseId = client.interceptors.response.use(undefined, async (error: unknown) => {
+    const responseId = client.interceptors.response.use(response => {
+      const config = response.config
+      const generation = config?._sessionGeneration
+      if (active && config && !config.skipAuth && generation !== undefined
+        && generation !== options.getSessionSnapshot().generation) {
+        throw new CanceledError('Stale session response discarded.', config)
+      }
+      return response
+    }, async (error: unknown) => {
       if (active && axios.isAxiosError(error)) {
         const config = error.config
         const generation = config?._sessionGeneration

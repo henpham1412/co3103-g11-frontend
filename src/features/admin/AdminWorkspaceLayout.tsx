@@ -30,6 +30,7 @@ export default function AdminWorkspaceLayout() {
       <header className="tutor-workspace__topbar">
         <div><span>Administrator Workspace</span><b>›</b><strong>{current}</strong></div>
         <div className="tutor-workspace__account"><Avatar size={30}>{name.charAt(0)}</Avatar><span>{name}</span>
+          <Link to="/profile">Account Profile</Link>
           <Button type="text" size="small" onClick={() => void logout('signed-out')}>Sign out</Button></div>
       </header>
       <main className="tutor-workspace__content"><Outlet /></main>

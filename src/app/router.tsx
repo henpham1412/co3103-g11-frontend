@@ -16,7 +16,9 @@ import AssessmentHistoryPage from "../features/classes/pages/AssessmentHistoryPa
 import ClassCatalogPage from "../features/classes/pages/ClassCatalogPage";
 import ClassDetailPage from "../features/classes/pages/ClassDetailPage";
 import ClassProgressPage from "../features/classes/pages/ClassProgressPage";
+import StudentDashboardPage from "../features/classes/pages/StudentDashboardPage";
 import StudentLessonPage from "../features/classes/pages/StudentLessonPage";
+import StudentRoute from "../features/classes/StudentRoute";
 import DiscussionBoardPage from "../features/discussions/pages/DiscussionBoardPage";
 import DiscussionHubPage from "../features/discussions/pages/DiscussionHubPage";
 import DiscussionThreadPage from "../features/discussions/pages/DiscussionThreadPage";
@@ -31,7 +33,6 @@ import TutorDashboardPage from "../features/tutor-classes/pages/TutorDashboardPa
 import TutorRoute from "../features/tutor-classes/TutorRoute";
 import App from "./App";
 import NotFoundPage from "./NotFoundPage";
-import WorkspaceSectionPage from "./WorkspaceSectionPage";
 
 export function hasAppRoute(path: string): boolean {
   const matches = matchRoutes(router.routes, path);
@@ -93,23 +94,28 @@ export const router = createBrowserRouter([
               { path: 'profile', lazy: async () => ({ Component: (await import('@/features/profile/pages/ProfilePage')).default }) },
             ],
           },
-          { path: "/classes", element: <ClassCatalogPage /> },
-          { path: "/classes/:classId", element: <ClassDetailPage /> },
-          { path: "/classes/:classId/progress", element: <ClassProgressPage /> },
-          { path: "/classes/:classId/discussions", element: <DiscussionBoardPage variant="student" /> },
           {
-            path: "/classes/:classId/discussions/:discussionId",
-            element: <DiscussionThreadPage variant="student" />,
+            element: <StudentRoute />,
+            children: [
+              { path: "/dashboard", element: <StudentDashboardPage /> },
+              { path: "/classes", element: <ClassCatalogPage /> },
+              { path: "/classes/:classId", element: <ClassDetailPage /> },
+              { path: "/classes/:classId/progress", element: <ClassProgressPage /> },
+              { path: "/classes/:classId/discussions", element: <DiscussionBoardPage variant="student" /> },
+              {
+                path: "/classes/:classId/discussions/:discussionId",
+                element: <DiscussionThreadPage variant="student" />,
+              },
+              { path: "/classes/:classId/lessons/:lessonId", element: <StudentLessonPage /> },
+              {
+                path: "/classes/:classId/lessons/:lessonId/activities/:activityId",
+                element: <ClassActivityPage />,
+              },
+              { path: "/assessment-history", element: <AssessmentHistoryPage /> },
+              { path: "/discussion", element: <DiscussionHubPage variant="student" /> },
+              { path: "/notifications", element: <NotificationsPage variant="student" isRouteAvailable={hasAppRoute} /> },
+            ],
           },
-          { path: "/classes/:classId/lessons/:lessonId", element: <StudentLessonPage /> },
-          {
-            path: "/classes/:classId/lessons/:lessonId/activities/:activityId",
-            element: <ClassActivityPage />,
-          },
-          { path: "/assessment-history", element: <AssessmentHistoryPage /> },
-          { path: "/dashboard", element: <WorkspaceSectionPage /> },
-          { path: "/discussion", element: <DiscussionHubPage variant="student" /> },
-          { path: "/notifications", element: <NotificationsPage variant="student" isRouteAvailable={hasAppRoute} /> },
           {
             element: <TutorRoute />,
             children: [

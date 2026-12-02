@@ -51,6 +51,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
     beginOperation()
     snapshot.current.session = null
+    clearAccountScopedStorage()
     // A user sign-out also clears a shared login whose storage event is queued.
     tokenStorage.clearSession(previous?.sessionId)
     if (explicit && stored && stored.sessionId !== previous?.sessionId) {
@@ -122,6 +123,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!mounted.current || signal?.aborted) throw normalizeApiError(new CanceledError())
     const generation = beginOperation()
     snapshot.current.session = null
+    clearAccountScopedStorage()
     tokenStorage.clearSession()
     dispatch({ type: 'anonymous' })
     const pending = new AbortController()
@@ -268,4 +270,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
     [state, login, logout, retrySessionVerification, refreshCurrentUser])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+function clearAccountScopedStorage() {
+  try {
+    const keys: string[] = []
+    for (let index = 0; index < window.sessionStorage.length; index += 1) {
+      const key = window.sessionStorage.key(index)
+      if (key?.startsWith('quiz-attempt:')) keys.push(key)
+    }
+    keys.forEach(key => window.sessionStorage.removeItem(key))
+  } catch {
+    // Ignore restricted storage environments.
+  }
 }
