@@ -11,6 +11,7 @@ import { normalizeApiError } from "@/api/apiError";
 import StudentWorkspaceLayout from "../../../components/layout/StudentWorkspaceLayout";
 import {
   downloadAssignmentAttachment,
+  downloadStudentSubmission,
   getAssignmentConfig,
   getMySubmission,
   submitAssignmentFile,
@@ -23,9 +24,14 @@ import {
 interface Props {
   activityTitle: string;
   activityDescription?: string | null;
+  classStatus?: "ACTIVE" | "ARCHIVED";
 }
 
-export default function AssignmentActivityPage({ activityTitle, activityDescription }: Props) {
+export default function AssignmentActivityPage({
+  activityTitle,
+  activityDescription,
+  classStatus = "ACTIVE",
+}: Props) {
   const { classId = "", activityId = "" } = useParams();
   const { message } = App.useApp();
 
@@ -36,6 +42,7 @@ export default function AssignmentActivityPage({ activityTitle, activityDescript
   const [selectedFile, setSelectedFile] = useState<File>();
   const [submitting, setSubmitting] = useState(false);
   const [downloadingAttachment, setDownloadingAttachment] = useState<string>();
+  const [downloadingSubmission, setDownloadingSubmission] = useState(false);
   const [now] = useState(() => Date.now());
 
   const load = useCallback(async (signal: AbortSignal) => {
@@ -67,7 +74,7 @@ export default function AssignmentActivityPage({ activityTitle, activityDescript
   }, [load]);
 
   async function handleSubmit() {
-    if (!config || !selectedFile) return;
+    if (!config || !selectedFile || classStatus === "ARCHIVED") return;
     setSubmitting(true);
     try {
       const result = await submitAssignmentFile(config.assignment_id, selectedFile);
@@ -94,6 +101,18 @@ export default function AssignmentActivityPage({ activityTitle, activityDescript
     }
   }
 
+  async function handleDownloadSubmission(sub: AssignmentSubmission) {
+    setDownloadingSubmission(true);
+    try {
+      const { blob, filename } = await downloadStudentSubmission(sub.submission_id, sub.file_name);
+      triggerBlobDownload(blob, filename);
+    } catch (cause: unknown) {
+      message.error(`Could not download ${sub.file_name}: ${normalizeApiError(cause).message}`);
+    } finally {
+      setDownloadingSubmission(false);
+    }
+  }
+
   if (loading) {
     return (
       <StudentWorkspaceLayout currentPage="Class Catalog > Class Detail > Assignment">
@@ -115,11 +134,13 @@ export default function AssignmentActivityPage({ activityTitle, activityDescript
     );
   }
 
+  const archived = classStatus === "ARCHIVED";
   const opening = config.opening_time ? new Date(config.opening_time) : null;
   const deadline = new Date(config.deadline);
   const notOpenYet = opening ? opening.getTime() > now : false;
   const pastDeadline = deadline.getTime() <= now;
   const canSubmit =
+    !archived &&
     !notOpenYet &&
     submission?.status !== "GRADED" &&
     (!pastDeadline || config.allow_late);
@@ -138,6 +159,16 @@ export default function AssignmentActivityPage({ activityTitle, activityDescript
           <Typography.Text type="secondary" style={{ display: "block", marginBottom: 24 }}>
             {activityDescription}
           </Typography.Text>
+        )}
+
+        {archived && (
+          <Alert
+            type="warning"
+            showIcon
+            title="This class is archived and read-only"
+            description="New assignment submissions are disabled while the class is archived. You can still review your submission and download files."
+            style={{ marginBottom: 20 }}
+          />
         )}
 
         <div style={{ display: "flex", gap: 24, alignItems: "flex-start", flexWrap: "wrap" }}>
@@ -202,12 +233,15 @@ export default function AssignmentActivityPage({ activityTitle, activityDescript
               submission={submission}
               selectedFile={selectedFile}
               canSubmit={canSubmit}
+              archived={archived}
               notOpenYet={notOpenYet}
               pastDeadline={pastDeadline}
               submitting={submitting}
+              downloadingSubmission={downloadingSubmission}
               classId={classId}
               onFileSelect={setSelectedFile}
               onSubmit={() => void handleSubmit()}
+              onDownloadSubmission={(sub) => void handleDownloadSubmission(sub)}
             />
           </div>
         </div>
@@ -217,19 +251,22 @@ export default function AssignmentActivityPage({ activityTitle, activityDescript
 }
 
 function SubmissionPanel({
-  config, submission, selectedFile, canSubmit, notOpenYet, pastDeadline,
-  submitting, classId, onFileSelect, onSubmit,
+  config, submission, selectedFile, canSubmit, archived, notOpenYet, pastDeadline,
+  submitting, downloadingSubmission, classId, onFileSelect, onSubmit, onDownloadSubmission,
 }: {
   config: AssignmentConfiguration;
   submission: AssignmentSubmission | null;
   selectedFile: File | undefined;
   canSubmit: boolean;
+  archived: boolean;
   notOpenYet: boolean;
   pastDeadline: boolean;
   submitting: boolean;
+  downloadingSubmission: boolean;
   classId: string;
   onFileSelect: (file: File) => void;
   onSubmit: () => void;
+  onDownloadSubmission: (submission: AssignmentSubmission) => void;
 }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string>();
@@ -246,7 +283,13 @@ function SubmissionPanel({
         <div style={{ marginTop: 16 }}>
           <Typography.Text strong>Submitted file</Typography.Text>
           <div style={{ marginTop: 6 }}>
-            <FileCard fileName={submission.file_name} mimeType={submission.mime_type} sizeBytes={submission.size_bytes} />
+            <FileCard
+              fileName={submission.file_name}
+              mimeType={submission.mime_type}
+              sizeBytes={submission.size_bytes}
+              downloading={downloadingSubmission}
+              onDownload={() => onDownloadSubmission(submission)}
+            />
           </div>
         </div>
 
@@ -292,7 +335,13 @@ function SubmissionPanel({
         <div style={{ marginTop: 16 }}>
           <Typography.Text strong>Submitted file</Typography.Text>
           <div style={{ marginTop: 6 }}>
-            <FileCard fileName={submission.file_name} mimeType={submission.mime_type} sizeBytes={submission.size_bytes} />
+            <FileCard
+              fileName={submission.file_name}
+              mimeType={submission.mime_type}
+              sizeBytes={submission.size_bytes}
+              downloading={downloadingSubmission}
+              onDownload={() => onDownloadSubmission(submission)}
+            />
           </div>
         </div>
 
@@ -337,13 +386,16 @@ function SubmissionPanel({
       <Typography.Title level={4} style={{ margin: "0 0 4px" }}>Not submitted</Typography.Title>
       <Typography.Text type="secondary">Your work has not been uploaded yet.</Typography.Text>
 
-      {notOpenYet && (
+      {archived && (
+        <Alert type="warning" showIcon title="Submissions are closed because this class is archived." style={{ marginTop: 12 }} />
+      )}
+      {!archived && notOpenYet && (
         <Alert type="warning" showIcon title="This assignment is not open yet." style={{ marginTop: 12 }} />
       )}
-      {!notOpenYet && pastDeadline && !config.allow_late && (
+      {!archived && !notOpenYet && pastDeadline && !config.allow_late && (
         <Alert type="error" showIcon title="The deadline has passed. Late submissions are not accepted." style={{ marginTop: 12 }} />
       )}
-      {!notOpenYet && pastDeadline && config.allow_late && (
+      {!archived && !notOpenYet && pastDeadline && config.allow_late && (
         <Alert type="warning" showIcon title="Past deadline — this will be marked Late." style={{ marginTop: 12 }} />
       )}
       {fileError && (
@@ -428,7 +480,19 @@ function SubmissionPanel({
   );
 }
 
-function FileCard({ fileName, mimeType, sizeBytes }: { fileName: string; mimeType: string; sizeBytes: number }) {
+function FileCard({
+  fileName,
+  mimeType,
+  sizeBytes,
+  downloading,
+  onDownload,
+}: {
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  downloading?: boolean;
+  onDownload?: () => void;
+}) {
   const kb = sizeBytes < 1024 * 1024
     ? `${(sizeBytes / 1024).toFixed(1)} KB`
     : `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -439,6 +503,17 @@ function FileCard({ fileName, mimeType, sizeBytes }: { fileName: string; mimeTyp
         <Typography.Text strong ellipsis style={{ display: "block" }}>{fileName}</Typography.Text>
         <Typography.Text type="secondary" style={{ fontSize: 12 }}>{mimeType} · {kb}</Typography.Text>
       </div>
+      {onDownload && (
+        <Button
+          size="small"
+          icon={<DownloadOutlined />}
+          loading={downloading}
+          onClick={onDownload}
+          aria-label={`Download submitted file ${fileName}`}
+        >
+          Download
+        </Button>
+      )}
     </div>
   );
 }

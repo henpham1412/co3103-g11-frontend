@@ -69,13 +69,17 @@ export interface TutorQuizDetails {
 
 export interface TutorAttempt {
   attempt_id: string;
-  student_name?: string;
+  student_name?: string | null;
+  student_email?: string | null;
   student_id?: string;
   status: "IN_PROGRESS" | "SUBMITTED";
   attempt_number: number;
   started_at: string;
   submitted_at?: string | null;
   score?: number | null;
+  final_score?: number | null;
+  required_score?: number | null;
+  grading_method?: "HIGHEST" | "AVERAGE" | "LAST" | null;
   passed?: boolean | null;
   auto_submitted: boolean;
 }

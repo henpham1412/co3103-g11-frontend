@@ -25,6 +25,7 @@ const api = vi.hoisted(() => ({
   getMySubmission: vi.fn(),
   submitAssignmentFile: vi.fn(),
   downloadAssignmentAttachment: vi.fn(),
+  downloadStudentSubmission: vi.fn(),
   triggerBlobDownload: vi.fn(),
 }));
 
@@ -239,5 +240,79 @@ describe("AssignmentActivityPage", () => {
     });
 
     expect(await screen.findByText("Submitted")).toBeInTheDocument();
+  });
+
+  it("downloads the student's own submitted file in SUBMITTED and GRADED states (F10)", async () => {
+    const blob = new Blob(["submission-bytes"]);
+    api.getAssignmentConfig.mockResolvedValue(baseConfig);
+    api.downloadStudentSubmission.mockResolvedValue({ blob, filename: "my-solution.pdf" });
+    const baseSub: AssignmentSubmission = {
+      submission_id: "sub-own",
+      assignment_id: "asg-1",
+      class_member_id: "mem-1",
+      student_id: "stu-1",
+      file_name: "my-solution.pdf",
+      mime_type: "application/pdf",
+      size_bytes: 20480,
+      submitted_at: "2026-10-15T10:00:00Z",
+      is_late: false,
+      status: "SUBMITTED",
+      score: null,
+      feedback: null,
+      graded_by: null,
+      graded_at: null,
+      version: 0,
+    };
+
+    api.getMySubmission.mockResolvedValueOnce(baseSub);
+    const first = renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Download submitted file my-solution\.pdf/i }));
+    await waitFor(() => {
+      expect(api.downloadStudentSubmission).toHaveBeenCalledWith("sub-own", "my-solution.pdf");
+      expect(api.triggerBlobDownload).toHaveBeenCalledWith(blob, "my-solution.pdf");
+    });
+    first.unmount();
+
+    api.getMySubmission.mockResolvedValueOnce({
+      ...baseSub,
+      status: "GRADED",
+      score: 90,
+      feedback: "Well done",
+      graded_by: "tutor-1",
+      graded_at: "2026-10-16T10:00:00Z",
+    });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: /Download submitted file my-solution\.pdf/i }));
+    await waitFor(() => {
+      expect(api.downloadStudentSubmission).toHaveBeenCalledTimes(2);
+    });
+    expect(screen.queryByRole("button", { name: "Submit assignment" })).not.toBeInTheDocument();
+  });
+
+  it("disables new uploads when the class is archived (F15)", async () => {
+    api.getAssignmentConfig.mockResolvedValue(baseConfig);
+    api.getMySubmission.mockRejectedValue(notFoundError());
+
+    render(
+      <App>
+        <MemoryRouter initialEntries={["/classes/c-1/lessons/l-1/activities/act-1"]}>
+          <Routes>
+            <Route
+              path="/classes/:classId/lessons/:lessonId/activities/:activityId"
+              element={
+                <AssignmentActivityPage
+                  activityTitle="Assignment: Use Cases"
+                  activityDescription="Archived assignment."
+                  classStatus="ARCHIVED"
+                />
+              }
+            />
+          </Routes>
+        </MemoryRouter>
+      </App>,
+    );
+
+    expect(await screen.findByText("This class is archived and read-only")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Submit assignment" })).not.toBeInTheDocument();
   });
 });

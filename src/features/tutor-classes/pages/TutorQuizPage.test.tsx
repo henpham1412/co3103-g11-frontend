@@ -351,4 +351,58 @@ describe("TutorQuizPage", () => {
       }),
     );
   }, 30_000);
+
+  it("renders readable student names, canonical final grade and pass status, and seconds-aware durations (F04, F05, F06)", async () => {
+    api.getTutorQuiz.mockResolvedValue(sampleQuiz({ status: "PUBLISHED" }));
+    api.getTutorAttempts.mockResolvedValue([
+      {
+        attempt_id: "att-short",
+        student_id: "stu-1",
+        student_name: "Alice Learner",
+        student_email: "alice@example.test",
+        status: "SUBMITTED",
+        attempt_number: 1,
+        started_at: "2026-11-01T10:00:00Z",
+        submitted_at: "2026-11-01T10:00:14Z",
+        score: 40,
+        final_score: 85,
+        required_score: 70,
+        grading_method: "HIGHEST",
+        passed: true,
+        auto_submitted: false,
+      },
+      {
+        attempt_id: "att-live",
+        student_id: "stu-2",
+        student_name: "Bob Learner",
+        student_email: "bob@example.test",
+        status: "IN_PROGRESS",
+        attempt_number: 1,
+        started_at: "2026-11-01T10:05:00Z",
+        submitted_at: null,
+        score: null,
+        final_score: null,
+        required_score: null,
+        grading_method: "HIGHEST",
+        passed: null,
+        auto_submitted: false,
+      },
+    ]);
+
+    renderEdit();
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("Week 1 Diagnostic")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Attempts" }));
+
+    expect(await screen.findByText("Alice Learner")).toBeInTheDocument();
+    expect(screen.getByText("alice@example.test")).toBeInTheDocument();
+    expect(screen.getByText("14s")).toBeInTheDocument();
+    expect(screen.getByText("40%")).toBeInTheDocument();
+    expect(screen.getByText("85%")).toBeInTheDocument();
+    expect(screen.getByText("Passed")).toBeInTheDocument();
+    expect(screen.getByText("Bob Learner")).toBeInTheDocument();
+    expect(screen.getAllByText("In progress").length).toBeGreaterThanOrEqual(1);
+  });
 });

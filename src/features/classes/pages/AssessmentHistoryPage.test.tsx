@@ -78,4 +78,66 @@ it('renders assignment history items with submission_id and assignment status', 
   expect(screen.getByText('Graded')).toBeInTheDocument();
   expect(screen.getByText('Late')).toBeInTheDocument();
   expect(screen.getByText('Excellent work')).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /Download file/i })).toHaveLength(2);
+});
+
+it('filters by assessment type and opens the quiz result drawer (F12)', async () => {
+  const requests: string[] = [];
+  server.use(
+    http.get(endpoint, ({ request }) => {
+      const url = new URL(request.url);
+      requests.push(url.search);
+      return HttpResponse.json({
+        items: [
+          {
+            ...row(1, 'SUBMITTED', 100),
+            class_title: 'CS101 - Foundations',
+            class_status: 'ACTIVE',
+            lesson_id: 'lesson-1',
+            final_score: 100,
+            passed: true,
+          },
+        ],
+        page: 1,
+        size: 20,
+        total_items: 1,
+        total_pages: 1,
+      });
+    }),
+    http.get('http://localhost:8081/api/v1/quiz-attempts/attempt-1/result', () =>
+      HttpResponse.json({
+        attempt_id: 'attempt-1',
+        status: 'SUBMITTED',
+        auto_submitted: false,
+        score: 100,
+        final_score: 100,
+        grading_method: 'HIGHEST',
+        required_score: 70,
+        passed: true,
+        attempt_number: 1,
+        submitted_at: '2026-11-01T01:00:00Z',
+        questions: [],
+      })),
+  );
+
+  show();
+  expect(await screen.findByText('CS101 - Foundations')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Quiz 1' })).toHaveAttribute(
+    'href',
+    '/classes/class-123/lessons/lesson-1/activities/activity-1',
+  );
+
+  fireEvent.click(screen.getByText('Assignments'));
+  await waitFor(() => {
+    expect(requests).toContain('?page=1&size=20&type=ASSIGNMENT');
+  });
+
+  fireEvent.click(screen.getByText('Quizzes'));
+  await waitFor(() => {
+    expect(requests).toContain('?page=1&size=20&type=QUIZ');
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: /View result/i }));
+  expect(await screen.findByText('Quiz result · Quiz 1')).toBeInTheDocument();
+  expect(await screen.findByText('Passed')).toBeInTheDocument();
 });

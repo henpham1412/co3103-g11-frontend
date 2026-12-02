@@ -5,14 +5,25 @@ import dayjs, { type Dayjs } from "dayjs";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { normalizeApiError } from "@/api/apiError";
 import TutorWorkspaceLayout from "../../../components/layout/TutorWorkspaceLayout";
+import { getClassDetails } from "../../classes/api/classApi";
 import type { TutorOption, TutorQuestion, TutorQuizDetails } from "../quiz-types";
+import { formatAttemptDuration } from "../quizDuration";
 import { validateTutorQuestion } from "../quizValidation";
 import { createTutorQuestion, createTutorQuiz, deleteTutorQuestion, getTutorAttempts, getTutorQuiz, updateTutorQuestion, updateTutorQuizActivity, updateTutorQuizSettings } from "../api/tutorQuizApi";
 
 type SettingsForm = { title: string; description?: string; sequence_order: number; status: "PUBLISHED" | "HIDDEN"; time_limit_minutes: number; attempts_allowed: number; grading_method: "HIGHEST" | "AVERAGE" | "LAST"; opening_time?: Dayjs; deadline: Dayjs; required_score?: number };
 
-function LockBanner({ quiz, onHide }: { quiz?: TutorQuizDetails; onHide: () => void }) {
-  return quiz?.attempts_exist ? <Alert type="warning" showIcon message="This quiz is locked for restricted edits because students have attempted it." description="Adding or deleting questions, changing question types, and removing existing options are blocked. Hide the quiz instead." action={<Button size="small" onClick={onHide}>Hide quiz</Button>} style={{ marginBottom: 16 }} /> : null;
+function LockBanner({ quiz, archived, onHide }: { quiz?: TutorQuizDetails; archived: boolean; onHide: () => void }) {
+  return quiz?.attempts_exist ? (
+    <Alert
+      type="warning"
+      showIcon
+      title="This quiz is locked for restricted edits because students have attempted it."
+      description="Adding or deleting questions, changing question types, and removing existing options are blocked. Hide the quiz instead."
+      action={!archived ? <Button size="small" onClick={onHide}>Hide quiz</Button> : undefined}
+      style={{ marginBottom: 16 }}
+    />
+  ) : null;
 }
 
 export default function TutorQuizPage() {
@@ -34,6 +45,7 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
   const { message } = App.useApp();
   const [quiz, setQuiz] = useState<TutorQuizDetails>();
   const [attempts, setAttempts] = useState<Awaited<ReturnType<typeof getTutorAttempts>>>([]);
+  const [classStatus, setClassStatus] = useState<"ACTIVE" | "ARCHIVED">("ACTIVE");
   const [loadedActivityId, setLoadedActivityId] = useState<string>("");
   const [error, setError] = useState<string>();
   const [question, setQuestion] = useState<TutorQuestion>();
@@ -43,6 +55,19 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
   const [lockCheckFailed, setLockCheckFailed] = useState(false);
   const [form] = Form.useForm<SettingsForm>();
   const loading = Boolean(activityId) && loadedActivityId !== activityId;
+
+  useEffect(() => {
+    if (!classId) return;
+    const controller = new AbortController();
+    getClassDetails(classId, controller.signal)
+      .then((details) => {
+        if (!controller.signal.aborted && (details.status === "ARCHIVED" || details.status === "ACTIVE")) {
+          setClassStatus(details.status);
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [classId]);
 
   useEffect(() => {
     if (!activityId) return;
@@ -274,43 +299,125 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
     ? Math.max(...quiz.questions.map((item) => item.order_index)) + 1
     : 0;
   const isNew = !activityId;
+  const archived = classStatus === "ARCHIVED";
   return (
     <TutorWorkspaceLayout currentPage="Quiz Editor">
       <main className="tutor-page" style={{ maxWidth: 1120, margin: "0 auto", padding: 32 }}>
         <Link to={`/tutor/classes/${classId}/content`}><ArrowLeftOutlined /> Back to Content Management</Link>
         <Typography.Title level={2}>{isNew ? "Create Quiz" : "Quiz Editor"}</Typography.Title>
+        {archived && (
+          <Alert
+            type="warning"
+            showIcon
+            title="This class is archived and read-only"
+            description="Quiz settings and questions cannot be modified while the class is archived. You can still review student attempts."
+            style={{ marginBottom: 16 }}
+          />
+        )}
         {error && <Alert type="error" showIcon title="Could not load quiz" description={error} />}
         {loading ? <div role="status"><Spin /> Loading quiz…</div> : lockCheckFailed ? (
           <Alert type="warning" showIcon title="Quiz editing is locked" description={error} />
         ) : !isNew && !quiz ? null : (
           <Tabs items={[
-            { key: "settings", label: "Settings", children: <><LockBanner quiz={quiz} onHide={() => void hideQuiz()} />{lockMessage && <Alert type="warning" showIcon message={lockMessage} action={<Button size="small" onClick={() => void hideQuiz()}>Hide quiz</Button>} style={{ marginBottom: 16 }} />}<SettingsFormView form={form} onFinish={save} saving={saving} isNew={isNew} /></> },
-            ...(!isNew ? [{ key: "questions", label: `Questions (${quiz?.questions.length ?? 0})`, children: <><LockBanner quiz={quiz} onHide={() => void hideQuiz()} /><QuestionEditor quiz={quiz} onAdd={() => { setQuestionModalSeq((seq) => seq + 1); setQuestion({ question_id: "", question_type: "MCQ_SINGLE", content: "", points_awarded: 1, points_deducted: 0, order_index: nextQuestionOrder, options: [{ option_id: "", content: "", is_correct: false, order_index: 0 }, { option_id: "", content: "", is_correct: false, order_index: 1 }] }); }} onEdit={(item) => { setQuestionModalSeq((seq) => seq + 1); setQuestion(item); }} onDelete={removeQuestion} /> </> }] : []),
+            {
+              key: "settings",
+              label: "Settings",
+              children: (
+                <>
+                  <LockBanner quiz={quiz} archived={archived} onHide={() => void hideQuiz()} />
+                  {lockMessage && (
+                    <Alert
+                      type="warning"
+                      showIcon
+                      title={lockMessage}
+                      action={!archived ? <Button size="small" onClick={() => void hideQuiz()}>Hide quiz</Button> : undefined}
+                      style={{ marginBottom: 16 }}
+                    />
+                  )}
+                  <SettingsFormView form={form} onFinish={save} saving={saving} isNew={isNew} archived={archived} />
+                </>
+              ),
+            },
+            ...(!isNew ? [{
+              key: "questions",
+              label: `Questions (${quiz?.questions.length ?? 0})`,
+              children: (
+                <>
+                  <LockBanner quiz={quiz} archived={archived} onHide={() => void hideQuiz()} />
+                  <QuestionEditor
+                    quiz={quiz}
+                    archived={archived}
+                    onAdd={() => {
+                      setQuestionModalSeq((seq) => seq + 1);
+                      setQuestion({
+                        question_id: "",
+                        question_type: "MCQ_SINGLE",
+                        content: "",
+                        points_awarded: 1,
+                        points_deducted: 0,
+                        order_index: nextQuestionOrder,
+                        options: [
+                          { option_id: "", content: "", is_correct: false, order_index: 0 },
+                          { option_id: "", content: "", is_correct: false, order_index: 1 },
+                        ],
+                      });
+                    }}
+                    onEdit={(item) => { setQuestionModalSeq((seq) => seq + 1); setQuestion(item); }}
+                    onDelete={removeQuestion}
+                  />
+                </>
+              ),
+            }] : []),
             ...(!isNew ? [{ key: "attempts", label: "Attempts", children: <AttemptsPanel attempts={attempts} onLoad={loadAttempts} /> }] : []),
           ]} />
         )}
-        <Modal open={Boolean(question && quiz)} title={question?.question_id ? "Edit Question" : "Add Question"} footer={null} destroyOnHidden onCancel={() => setQuestion(undefined)}>
-          {question && quiz && <QuestionForm key={`${question.question_id || "new"}:${questionModalSeq}`} initial={question} attemptsExist={Boolean(quiz.attempts_exist)} onFinish={saveQuestion} saving={saving} />}
+        <Modal open={Boolean(question && quiz && !archived)} title={question?.question_id ? "Edit Question" : "Add Question"} footer={null} destroyOnHidden onCancel={() => setQuestion(undefined)}>
+          {question && quiz && !archived && <QuestionForm key={`${question.question_id || "new"}:${questionModalSeq}`} initial={question} attemptsExist={Boolean(quiz.attempts_exist)} onFinish={saveQuestion} saving={saving} />}
         </Modal>
       </main>
     </TutorWorkspaceLayout>
   );
 }
 
-function SettingsFormView({ form, onFinish, saving, isNew }: { form: ReturnType<typeof Form.useForm<SettingsForm>>[0]; onFinish: (values: SettingsForm) => void; saving: boolean; isNew: boolean }) {
-  return <Card title={isNew ? "Create quiz activity" : "Quiz settings"}><Form form={form} layout="vertical" onFinish={onFinish} initialValues={{ status: "HIDDEN", sequence_order: 0, time_limit_minutes: 20, attempts_allowed: 1, grading_method: "HIGHEST" }}>
+function SettingsFormView({ form, onFinish, saving, isNew, archived }: { form: ReturnType<typeof Form.useForm<SettingsForm>>[0]; onFinish: (values: SettingsForm) => void; saving: boolean; isNew: boolean; archived: boolean }) {
+  return <Card title={isNew ? "Create quiz activity" : "Quiz settings"}><Form form={form} layout="vertical" disabled={archived} onFinish={onFinish} initialValues={{ status: "HIDDEN", sequence_order: 0, time_limit_minutes: 20, attempts_allowed: 1, grading_method: "HIGHEST" }}>
     <Row gutter={16}><Col span={12}><Form.Item name="title" label="Title" rules={[{ required: true }]}><Input /></Form.Item></Col><Col span={12}><Form.Item name="sequence_order" label="Order" rules={[{ required: true }]}><InputNumber min={0} style={{ width: "100%" }} /></Form.Item></Col></Row>
     <Form.Item name="description" label="Description"><Input.TextArea rows={2} /></Form.Item>
     <Row gutter={16}><Col span={8}><Form.Item name="time_limit_minutes" label="Time limit (minutes)" rules={[{ required: true }]}><InputNumber min={1} style={{ width: "100%" }} /></Form.Item></Col><Col span={8}><Form.Item name="attempts_allowed" label="Attempts allowed" rules={[{ required: true }]}><InputNumber min={1} style={{ width: "100%" }} /></Form.Item></Col><Col span={8}><Form.Item name="grading_method" label="Grading"><Select options={["HIGHEST", "AVERAGE", "LAST"].map((value) => ({ value, label: value }))} /></Form.Item></Col></Row>
     <Row gutter={16}><Col span={12}><Form.Item name="opening_time" label="Opening time"><DatePicker showTime style={{ width: "100%" }} /></Form.Item></Col><Col span={12}><Form.Item name="deadline" label="Deadline" rules={[{ required: true }]}><DatePicker showTime style={{ width: "100%" }} /></Form.Item></Col></Row>
     <Row gutter={16}><Col span={12}><Form.Item name="required_score" label="Required score (%)"><InputNumber min={0} max={100} style={{ width: "100%" }} /></Form.Item></Col><Col span={12}><Form.Item name="status" label="Visibility" valuePropName="checked" getValueFromEvent={(checked: boolean) => checked ? "PUBLISHED" : "HIDDEN"} getValueProps={(value: string) => ({ checked: value === "PUBLISHED" })}><Switch checkedChildren="Published" unCheckedChildren="Hidden" /></Form.Item></Col></Row>
-    <Button type="primary" htmlType="submit" loading={saving}>{isNew ? "Create Quiz" : "Save Settings"}</Button>
+    <Button type="primary" htmlType="submit" loading={saving} disabled={archived}>{isNew ? "Create Quiz" : "Save Settings"}</Button>
   </Form></Card>;
 }
 
-function QuestionEditor({ quiz, onAdd, onEdit, onDelete }: { quiz?: TutorQuizDetails; onAdd: () => void; onEdit: (question: TutorQuestion) => void; onDelete: (id: string) => void }) {
+function QuestionEditor({ quiz, archived, onAdd, onEdit, onDelete }: { quiz?: TutorQuizDetails; archived: boolean; onAdd: () => void; onEdit: (question: TutorQuestion) => void; onDelete: (id: string) => void }) {
   if (!quiz) return <Empty description="Quiz not loaded." />;
-  return <Card title="Questions" extra={<Button type="primary" icon={<PlusOutlined />} disabled={Boolean(quiz.attempts_exist)} onClick={onAdd}>Add Question</Button>}>{quiz.questions.length === 0 ? <Empty description="Add at least one valid question before publishing." /> : quiz.questions.map((item, index) => <Card.Grid key={item.question_id} style={{ width: "100%" }}><Typography.Text strong>Question {index + 1}</Typography.Text><Tag style={{ marginLeft: 8 }}>{item.question_type}</Tag><Typography.Paragraph>{item.content}</Typography.Paragraph><Button icon={<EditOutlined />} onClick={() => onEdit(item)}>Edit</Button> <Popconfirm title={quiz.attempts_exist ? "Hide quiz instead of deleting?" : "Delete question?"} onConfirm={() => onDelete(item.question_id)}><Button danger icon={<DeleteOutlined />}>{quiz.attempts_exist ? "Hide quiz" : "Delete"}</Button></Popconfirm></Card.Grid>)}</Card>;
+  return (
+    <Card
+      title="Questions"
+      extra={<Button type="primary" icon={<PlusOutlined />} disabled={archived || Boolean(quiz.attempts_exist)} onClick={onAdd}>Add Question</Button>}
+    >
+      {quiz.questions.length === 0 ? (
+        <Empty description="Add at least one valid question before publishing." />
+      ) : (
+        quiz.questions.map((item, index) => (
+          <Card.Grid key={item.question_id} style={{ width: "100%" }}>
+            <Typography.Text strong>Question {index + 1}</Typography.Text>
+            <Tag style={{ marginLeft: 8 }}>{item.question_type}</Tag>
+            <Typography.Paragraph>{item.content}</Typography.Paragraph>
+            {!archived && (
+              <>
+                <Button icon={<EditOutlined />} onClick={() => onEdit(item)}>Edit</Button>{" "}
+                <Popconfirm title={quiz.attempts_exist ? "Hide quiz instead of deleting?" : "Delete question?"} onConfirm={() => onDelete(item.question_id)}>
+                  <Button danger icon={<DeleteOutlined />}>{quiz.attempts_exist ? "Hide quiz" : "Delete"}</Button>
+                </Popconfirm>
+              </>
+            )}
+          </Card.Grid>
+        ))
+      )}
+    </Card>
+  );
 }
 
 function QuestionForm({ initial, attemptsExist, onFinish, saving }: { initial: TutorQuestion; attemptsExist: boolean; onFinish: (values: Omit<TutorQuestion, "question_id">) => void; saving: boolean }) {
@@ -374,14 +481,69 @@ function QuestionForm({ initial, attemptsExist, onFinish, saving }: { initial: T
 }
 
 function AttemptsPanel({ attempts, onLoad }: { attempts: Awaited<ReturnType<typeof getTutorAttempts>>; onLoad: () => void }) {
-  return <Card title="Attempts" extra={<Button onClick={onLoad}>Refresh</Button>}><Table rowKey="attempt_id" dataSource={attempts} pagination={false} columns={[
-    { title: "Student", dataIndex: "student_name", render: (value: string | undefined, item) => value ?? item.student_id ?? "Student" },
-    { title: "Status", dataIndex: "status" },
-    { title: "Attempt", dataIndex: "attempt_number" },
-    { title: "Started", dataIndex: "started_at", render: (value: string) => new Date(value).toLocaleString() },
-    { title: "Duration", render: (_, item) => item.submitted_at ? `${Math.max(0, Math.round((new Date(item.submitted_at).getTime() - new Date(item.started_at).getTime()) / 60000))} min` : "In progress" },
-    { title: "Score", dataIndex: "score", render: (value: number | null) => value == null ? "—" : `${value}%` },
-    { title: "Pass", dataIndex: "passed", render: (value: boolean | null) => value == null ? "—" : value ? "Passed" : "Not passed" },
-    { title: "Submitted", dataIndex: "submitted_at", render: (value: string | null, item) => value ? new Date(value).toLocaleString() : item.auto_submitted ? "Auto-submitted" : "In progress" },
-  ]} /></Card>;
+  return (
+    <Card title="Attempts" extra={<Button onClick={onLoad}>Refresh</Button>}>
+      <Table
+        rowKey="attempt_id"
+        dataSource={attempts}
+        pagination={false}
+        columns={[
+          {
+            title: "Student",
+            dataIndex: "student_name",
+            render: (value: string | null | undefined, item) => (
+              <div>
+                <div>{value || item.student_id || "Student"}</div>
+                {item.student_email && (
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    {item.student_email}
+                  </Typography.Text>
+                )}
+              </div>
+            ),
+          },
+          { title: "Status", dataIndex: "status" },
+          { title: "Attempt", dataIndex: "attempt_number" },
+          { title: "Started", dataIndex: "started_at", render: (value: string) => new Date(value).toLocaleString() },
+          { title: "Duration", render: (_, item) => formatAttemptDuration(item.started_at, item.submitted_at) },
+          { title: "Attempt score", dataIndex: "score", render: (value: number | null) => value == null ? "—" : `${value}%` },
+          {
+            title: "Final grade",
+            dataIndex: "final_score",
+            render: (value: number | null | undefined, item) =>
+              value == null ? (
+                "—"
+              ) : (
+                <span>
+                  {value}%
+                  {item.grading_method ? (
+                    <Typography.Text type="secondary" style={{ marginLeft: 4, fontSize: 12 }}>
+                      ({item.grading_method})
+                    </Typography.Text>
+                  ) : null}
+                </span>
+              ),
+          },
+          {
+            title: "Pass (Final)",
+            dataIndex: "passed",
+            render: (value: boolean | null | undefined) =>
+              value == null ? (
+                "—"
+              ) : value ? (
+                <Tag color="green">Passed</Tag>
+              ) : (
+                <Tag color="red">Not passed</Tag>
+              ),
+          },
+          {
+            title: "Submitted",
+            dataIndex: "submitted_at",
+            render: (value: string | null, item) =>
+              value ? new Date(value).toLocaleString() : item.auto_submitted ? "Auto-submitted" : "In progress",
+          },
+        ]}
+      />
+    </Card>
+  );
 }

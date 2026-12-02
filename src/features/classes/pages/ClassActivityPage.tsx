@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Alert, Spin } from "antd";
 import { useParams } from "react-router-dom";
 import { normalizeApiError } from "@/api/apiError";
-import { getClassOutline } from "../api/classApi";
+import { getClassDetails, getClassOutline } from "../api/classApi";
 import type { ClassOutlineActivity } from "../types";
 import QuizActivityPage from "./QuizActivityPage";
 import AssignmentActivityPage from "./AssignmentActivityPage";
@@ -30,6 +30,7 @@ function ClassActivityView({
   activityId: string;
 }) {
   const [activity, setActivity] = useState<ClassOutlineActivity>();
+  const [classStatus, setClassStatus] = useState<"ACTIVE" | "ARCHIVED">("ACTIVE");
   const [error, setError] = useState<string>();
 
   useEffect(() => {
@@ -37,9 +38,15 @@ function ClassActivityView({
       return;
     }
     const controller = new AbortController();
-    getClassOutline(classId, controller.signal)
-      .then((outline) => {
+    Promise.all([
+      getClassOutline(classId, controller.signal),
+      getClassDetails(classId, controller.signal).catch(() => undefined),
+    ])
+      .then(([outline, details]) => {
         if (controller.signal.aborted) return;
+        if (details?.status === "ARCHIVED" || details?.status === "ACTIVE") {
+          setClassStatus(details.status);
+        }
         if (outline.class_id !== classId) {
           setError("This activity is not available in the lesson.");
           return;
@@ -69,12 +76,21 @@ function ClassActivityView({
   }
   if (error) return <Alert type="error" title="Could not load activity" description={error} />;
   if (!activity) return <div role="status"><Spin /> Loading activity…</div>;
-  if (activity.activity_type === "QUIZ") return <QuizActivityPage />;
+  if (activity.activity_type === "QUIZ") {
+    return (
+      <QuizActivityPage
+        activityTitle={activity.title}
+        activityDescription={activity.description}
+        classStatus={classStatus}
+      />
+    );
+  }
   if (activity.activity_type === "ASSIGNMENT") {
     return (
       <AssignmentActivityPage
         activityTitle={activity.title}
         activityDescription={activity.description}
+        classStatus={classStatus}
       />
     );
   }
