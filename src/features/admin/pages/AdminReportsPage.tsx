@@ -254,6 +254,15 @@ export default function AdminReportsPage() {
               {completionReport.message && (
                 <Alert type="info" showIcon title={completionReport.message} style={{ marginBottom: 12 }} />
               )}
+              {!completionReport.message && completionReport.data.eligible_lessons === 0 && (
+                <Alert
+                  type="info"
+                  showIcon
+                  title="No eligible lessons in scope"
+                  description="Completion rate and average progress are 0% because there are no published lessons in the selected scope."
+                  style={{ marginBottom: 12 }}
+                />
+              )}
               <div className="admin-metrics-grid">
                 <MetricCard label="Active Members" value={completionReport.data.active_members} />
                 <MetricCard label="Eligible Lessons" value={completionReport.data.eligible_lessons} />

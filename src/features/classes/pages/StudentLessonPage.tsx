@@ -90,6 +90,15 @@ export default function StudentLessonPage() {
           <Link to={`/classes/${classId}`}><ArrowLeftOutlined /> {page.classItem.title}</Link>
           <span>/ {navigation.current.chapter_title}</span>
         </div>
+        {page.classItem.status === "ARCHIVED" && (
+          <Alert
+            type="warning"
+            showIcon
+            title="This class is archived and read-only"
+            description="Lesson completion updates, new attempts, and new submissions are disabled while archived. You can still review lesson materials."
+            style={{ marginBottom: 16 }}
+          />
+        )}
         <div className="student-lesson__heading">
           <div>
             <Typography.Title level={2}>{page.lesson.title}</Typography.Title>

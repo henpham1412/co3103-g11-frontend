@@ -8,6 +8,7 @@ import dayjs, { type Dayjs } from "dayjs";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { normalizeApiError } from "@/api/apiError";
 import TutorWorkspaceLayout from "../../../components/layout/TutorWorkspaceLayout";
+import { getClassDetails } from "../../classes/api/classApi";
 import {
   createTutorAssignment,
   getTutorActivity,
@@ -41,12 +42,26 @@ export default function TutorAssignmentPage() {
   const { message } = App.useApp();
 
   const [assignment, setAssignment] = useState<TutorAssignmentDetails>();
+  const [classStatus, setClassStatus] = useState<"ACTIVE" | "ARCHIVED">("ACTIVE");
   const [loading, setLoading] = useState(Boolean(activityId));
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [uploadFile, setUploadFile] = useState<File>();
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [form] = Form.useForm<SettingsForm>();
+
+  useEffect(() => {
+    if (!classId) return;
+    const controller = new AbortController();
+    getClassDetails(classId, controller.signal)
+      .then((details) => {
+        if (!controller.signal.aborted && (details.status === "ARCHIVED" || details.status === "ACTIVE")) {
+          setClassStatus(details.status);
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [classId]);
 
   useEffect(() => {
     if (!activityId) return;
@@ -173,6 +188,7 @@ export default function TutorAssignmentPage() {
   }
 
   const isNew = !activityId;
+  const archived = classStatus === "ARCHIVED";
   return (
     <TutorWorkspaceLayout currentPage="Assignment Editor">
       <main className="tutor-page" style={{ maxWidth: 1120, margin: "0 auto", padding: 32 }}>
@@ -182,6 +198,16 @@ export default function TutorAssignmentPage() {
         <Typography.Title level={2} style={{ marginTop: 16 }}>
           {isNew ? "Create Assignment" : "Assignment Editor"}
         </Typography.Title>
+
+        {archived && (
+          <Alert
+            type="warning"
+            showIcon
+            title="This class is archived and read-only"
+            description="Assignment settings and reference file uploads are disabled while archived. You can still view reference files and submissions."
+            style={{ marginBottom: 16 }}
+          />
+        )}
 
         {error && <Alert type="error" showIcon title="Could not load assignment" description={error} style={{ marginBottom: 16 }} />}
 
@@ -199,6 +225,7 @@ export default function TutorAssignmentPage() {
                     onFinish={save}
                     saving={saving}
                     isNew={isNew}
+                    archived={archived}
                   />
                 ),
               },
@@ -212,6 +239,7 @@ export default function TutorAssignmentPage() {
                           attachments={assignment?.attachments ?? []}
                           uploadFile={uploadFile}
                           uploading={uploadingAttachment}
+                          archived={archived}
                           onFileSelect={setUploadFile}
                           onUpload={() => void handleUploadAttachment()}
                         />
@@ -227,11 +255,13 @@ export default function TutorAssignmentPage() {
                             icon={<ArrowLeftOutlined style={{ transform: "rotate(180deg)" }} />}
                           >
                             <Link to={`/tutor/classes/${classId}/content/assignment/${activityId}/grade`}>
-                              Open Grading Screen
+                              {archived ? "View Submissions (Read-only)" : "Open Grading Screen"}
                             </Link>
                           </Button>
                           <Typography.Paragraph type="secondary" style={{ marginTop: 8 }}>
-                            Review submissions and assign scores on the grading screen.
+                            {archived
+                              ? "Inspect student submissions and recorded grades in read-only mode."
+                              : "Review submissions and assign scores on the grading screen."}
                           </Typography.Paragraph>
                         </div>
                       ) : null,
@@ -247,18 +277,20 @@ export default function TutorAssignmentPage() {
 }
 
 function SettingsFormView({
-  form, onFinish, saving, isNew,
+  form, onFinish, saving, isNew, archived,
 }: {
   form: ReturnType<typeof Form.useForm<SettingsForm>>[0];
   onFinish: (values: SettingsForm) => void;
   saving: boolean;
   isNew: boolean;
+  archived: boolean;
 }) {
   return (
     <Card title={isNew ? "Create assignment activity" : "Assignment settings"}>
       <Form
         form={form}
         layout="vertical"
+        disabled={archived}
         onFinish={onFinish}
         initialValues={{
           status: "HIDDEN",
@@ -337,7 +369,7 @@ function SettingsFormView({
           </Col>
         </Row>
 
-        <Button type="primary" htmlType="submit" loading={saving}>
+        <Button type="primary" htmlType="submit" loading={saving} disabled={archived}>
           {isNew ? "Create Assignment" : "Save Settings"}
         </Button>
       </Form>
@@ -346,11 +378,12 @@ function SettingsFormView({
 }
 
 function AttachmentsPanel({
-  attachments, uploadFile, uploading, onFileSelect, onUpload,
+  attachments, uploadFile, uploading, archived, onFileSelect, onUpload,
 }: {
   attachments: TutorAssignmentAttachment[];
   uploadFile: File | undefined;
   uploading: boolean;
+  archived: boolean;
   onFileSelect: (file: File) => void;
   onUpload: () => void;
 }) {
@@ -358,26 +391,28 @@ function AttachmentsPanel({
     <Card
       title="Reference attachments"
       extra={
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <Upload
-            maxCount={1}
-            showUploadList={false}
-            beforeUpload={(file) => { onFileSelect(file as unknown as File); return false; }}
-          >
-            <Button icon={<PlusOutlined />}>Choose file</Button>
-          </Upload>
-          <Button
-            type="primary"
-            disabled={!uploadFile}
-            loading={uploading}
-            onClick={onUpload}
-          >
-            Upload
-          </Button>
-        </div>
+        !archived ? (
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <Upload
+              maxCount={1}
+              showUploadList={false}
+              beforeUpload={(file) => { onFileSelect(file as unknown as File); return false; }}
+            >
+              <Button icon={<PlusOutlined />}>Choose file</Button>
+            </Upload>
+            <Button
+              type="primary"
+              disabled={!uploadFile}
+              loading={uploading}
+              onClick={onUpload}
+            >
+              Upload
+            </Button>
+          </div>
+        ) : null
       }
     >
-      {uploadFile && (
+      {uploadFile && !archived && (
         <Alert
           title={`Ready to upload: ${uploadFile.name} (${(uploadFile.size / 1024).toFixed(0)} KB)`}
           type="info"

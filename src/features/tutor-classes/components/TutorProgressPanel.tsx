@@ -24,7 +24,7 @@ export default function TutorProgressPanel({ classId, revision }: { classId: str
     <Typography.Paragraph>Progress is shown for active members only. Historical records are retained.</Typography.Paragraph>
     {accessNotice?.classId === classId && accessNotice.revision === revision && <Alert type="warning" showIcon title="Student mastery is unavailable" description={accessNotice.message} />}
     {data.members.map(member => <Button key={member.class_member_id} onClick={() => { setAccessNotice(undefined); setSelection({ classId, memberId: member.class_member_id }); }}>
-      {member.student_name ?? `Student ${member.student_id}`} · {member.completed_lessons}/{member.eligible_lessons} lessons
+      {member.student_name ?? `Student ${member.student_id}`} · {member.eligible_lessons === 0 ? "No eligible lessons" : `${member.completed_lessons}/${member.eligible_lessons} lessons`}
     </Button>)}
     {selected && <MemberProgress key={`${classId}:${selected}:${revision}`} classId={classId} memberId={selected} revision={revision} onAccessRejected={accessRejected} />}
   </section>;
@@ -36,8 +36,16 @@ function MemberProgress({ classId, memberId, revision, onAccessRejected }: { cla
   if (error) return <Alert type="error" showIcon title="Could not load student progress" description={error} action={<Button onClick={retry}>Try again</Button>} />;
   if (!data) return <Empty description="No student progress is available" />;
   return <Card title={`Student ${data.student_id}`}>
-    <Progress percent={data.progress_percentage} />
-    <Typography.Text>{data.completed_lessons} of {data.eligible_lessons} lessons complete · {data.status}</Typography.Text>
+    {data.eligible_lessons === 0 ? (
+      <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
+        No eligible lessons are published in this class yet.
+      </Typography.Paragraph>
+    ) : (
+      <>
+        <Progress percent={data.progress_percentage} />
+        <Typography.Text>{data.completed_lessons} of {data.eligible_lessons} lessons complete · {data.status}</Typography.Text>
+      </>
+    )}
     <Collapse items={data.chapters.map(chapter => ({ key: chapter.chapter_id, label: chapter.title,
       children: chapter.lessons.map(lesson => <div key={lesson.lesson_id}>{lesson.completed ? "✓" : "○"} {lesson.title}</div>) }))} />
     <Typography.Title level={5}>Assessment outcomes</Typography.Title>

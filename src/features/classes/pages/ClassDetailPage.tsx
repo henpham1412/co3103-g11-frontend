@@ -310,6 +310,16 @@ export default function ClassDetailPage() {
               </div>
             </Card>
 
+            {classItem.status === "ARCHIVED" && (
+              <Alert
+                type="warning"
+                showIcon
+                title="This class is archived and read-only"
+                description="Enrollment changes, new quiz attempts, new assignment submissions, and new discussion posts are closed. Existing members can still review published content and historical records."
+                style={{ marginBottom: 16 }}
+              />
+            )}
+
             {membershipStatusError && (
               <Alert
                 type="warning"
@@ -323,34 +333,38 @@ export default function ClassDetailPage() {
               {membershipStatus === "ACTIVE" && (
                 <>
                   <Tag color="green">Enrolled</Tag>
-                  <Popconfirm
-                    title="Leave this class?"
-                    description="You will lose access to this class's learning content."
-                    okText="Leave"
-                    cancelText="Keep"
-                    disabled={joining}
-                    onConfirm={handleMembershipEnd}
-                  >
-                    <Button size="small" loading={joining}>Leave class</Button>
-                  </Popconfirm>
+                  {classItem.status !== "ARCHIVED" && (
+                    <Popconfirm
+                      title="Leave this class?"
+                      description="You will lose access to this class's learning content."
+                      okText="Leave"
+                      cancelText="Keep"
+                      disabled={joining}
+                      onConfirm={handleMembershipEnd}
+                    >
+                      <Button size="small" loading={joining}>Leave class</Button>
+                    </Popconfirm>
+                  )}
                 </>
               )}
               {membershipStatus === "PENDING" && (
                 <>
                   <Tag color="orange">Request pending</Tag>
-                  <Popconfirm
-                    title="Withdraw your join request?"
-                    description="You can submit a new request later."
-                    okText="Withdraw"
-                    cancelText="Keep"
-                    disabled={joining}
-                    onConfirm={handleMembershipEnd}
-                  >
-                    <Button size="small" loading={joining}>Withdraw request</Button>
-                  </Popconfirm>
+                  {classItem.status !== "ARCHIVED" && (
+                    <Popconfirm
+                      title="Withdraw your join request?"
+                      description="You can submit a new request later."
+                      okText="Withdraw"
+                      cancelText="Keep"
+                      disabled={joining}
+                      onConfirm={handleMembershipEnd}
+                    >
+                      <Button size="small" loading={joining}>Withdraw request</Button>
+                    </Popconfirm>
+                  )}
                 </>
               )}
-              {membershipStatus !== "ACTIVE" && membershipStatus !== "PENDING" && (
+              {membershipStatus !== "ACTIVE" && membershipStatus !== "PENDING" && classItem.status !== "ARCHIVED" && (
                 <Button
                   type="primary"
                   disabled={!membershipStatusAvailable || isFullOpenClass}
