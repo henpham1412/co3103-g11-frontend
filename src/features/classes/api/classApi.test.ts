@@ -170,6 +170,30 @@ describe('class API client', () => {
     expect(result).toEqual({ blob, filename: 'lesson.pdf' })
   })
 
+  it('downloads a stored material when LMS API is mounted under a relative reverse-proxy prefix', async () => {
+    const previousBase = defaults.baseURL
+    defaults.baseURL = '/lms/api/v1'
+    try {
+      const blob = new Blob(['pdf'])
+      get.mockResolvedValueOnce({
+        data: blob,
+        headers: { 'content-disposition': 'attachment; filename="slides.pdf"' },
+      })
+
+      const result = await downloadStudentMaterial(
+        '/api/v1/materials/files/123e4567-e89b-12d3-a456-426614174000.pdf',
+      )
+
+      expect(get).toHaveBeenCalledWith('/materials/files/123e4567-e89b-12d3-a456-426614174000.pdf', {
+        responseType: 'blob',
+        signal: undefined,
+      })
+      expect(result).toEqual({ blob, filename: 'slides.pdf' })
+    } finally {
+      defaults.baseURL = previousBase
+    }
+  })
+
   it('decodes an RFC 5987 filename from the download response', async () => {
     get.mockResolvedValueOnce({
       data: new Blob(['slides']),

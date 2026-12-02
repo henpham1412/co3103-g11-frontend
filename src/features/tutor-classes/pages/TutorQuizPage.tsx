@@ -37,6 +37,7 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
   const [loadedActivityId, setLoadedActivityId] = useState<string>("");
   const [error, setError] = useState<string>();
   const [question, setQuestion] = useState<TutorQuestion>();
+  const [questionModalSeq, setQuestionModalSeq] = useState(0);
   const [saving, setSaving] = useState(false);
   const [lockMessage, setLockMessage] = useState<string>();
   const [lockCheckFailed, setLockCheckFailed] = useState(false);
@@ -284,12 +285,12 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
         ) : !isNew && !quiz ? null : (
           <Tabs items={[
             { key: "settings", label: "Settings", children: <><LockBanner quiz={quiz} onHide={() => void hideQuiz()} />{lockMessage && <Alert type="warning" showIcon message={lockMessage} action={<Button size="small" onClick={() => void hideQuiz()}>Hide quiz</Button>} style={{ marginBottom: 16 }} />}<SettingsFormView form={form} onFinish={save} saving={saving} isNew={isNew} /></> },
-            ...(!isNew ? [{ key: "questions", label: `Questions (${quiz?.questions.length ?? 0})`, children: <><LockBanner quiz={quiz} onHide={() => void hideQuiz()} /><QuestionEditor quiz={quiz} onAdd={() => setQuestion({ question_id: "", question_type: "MCQ_SINGLE", content: "", points_awarded: 1, points_deducted: 0, order_index: nextQuestionOrder, options: [{ option_id: "", content: "", is_correct: false, order_index: 0 }, { option_id: "", content: "", is_correct: false, order_index: 1 }] })} onEdit={setQuestion} onDelete={removeQuestion} /> </> }] : []),
+            ...(!isNew ? [{ key: "questions", label: `Questions (${quiz?.questions.length ?? 0})`, children: <><LockBanner quiz={quiz} onHide={() => void hideQuiz()} /><QuestionEditor quiz={quiz} onAdd={() => { setQuestionModalSeq((seq) => seq + 1); setQuestion({ question_id: "", question_type: "MCQ_SINGLE", content: "", points_awarded: 1, points_deducted: 0, order_index: nextQuestionOrder, options: [{ option_id: "", content: "", is_correct: false, order_index: 0 }, { option_id: "", content: "", is_correct: false, order_index: 1 }] }); }} onEdit={(item) => { setQuestionModalSeq((seq) => seq + 1); setQuestion(item); }} onDelete={removeQuestion} /> </> }] : []),
             ...(!isNew ? [{ key: "attempts", label: "Attempts", children: <AttemptsPanel attempts={attempts} onLoad={loadAttempts} /> }] : []),
           ]} />
         )}
-        <Modal open={Boolean(question && quiz)} title={question?.question_id ? "Edit Question" : "Add Question"} footer={null} onCancel={() => setQuestion(undefined)}>
-          {question && quiz && <QuestionForm key={question.question_id || "new"} initial={question} attemptsExist={Boolean(quiz.attempts_exist)} onFinish={saveQuestion} saving={saving} />}
+        <Modal open={Boolean(question && quiz)} title={question?.question_id ? "Edit Question" : "Add Question"} footer={null} destroyOnHidden onCancel={() => setQuestion(undefined)}>
+          {question && quiz && <QuestionForm key={`${question.question_id || "new"}:${questionModalSeq}`} initial={question} attemptsExist={Boolean(quiz.attempts_exist)} onFinish={saveQuestion} saving={saving} />}
         </Modal>
       </main>
     </TutorWorkspaceLayout>
@@ -345,26 +346,27 @@ function QuestionForm({ initial, attemptsExist, onFinish, saving }: { initial: T
       <Col span={12}><Form.Item name="points_awarded" label="Points awarded" rules={[{ required: true, type: "number", min: 0 }]}><InputNumber min={0} style={{ width: "100%" }} /></Form.Item></Col>
       <Col span={12}><Form.Item name="points_deducted" label="Points deducted" rules={[{ type: "number", min: 0 }]}><InputNumber min={0} style={{ width: "100%" }} /></Form.Item></Col>
     </Row>
-    <Form.List name="options">{(fields, { add, remove }) => <>
-      {fields.map((field) => {
-        const optionId = form.getFieldValue(["options", field.name, "option_id"]) as string | undefined;
+    <Form.List name="options">{(fields, { add, remove }, { errors }) => <>
+      {fields.map(({ key: fieldKey, ...restField }) => {
+        const optionId = form.getFieldValue(["options", restField.name, "option_id"]) as string | undefined;
         const removeBlocked = isEditing && attemptsExist && Boolean(optionId);
-        return <Row key={field.key} gutter={8}>
+        return <Row key={fieldKey} gutter={8}>
           <Col flex="auto">
-            <Form.Item {...field} name={[field.name, "content"]} label={field.name === 0 ? "Options" : undefined} rules={[{ required: true }, { validator: (_, value) => value?.trim() ? Promise.resolve() : Promise.reject(new Error("Option cannot be blank.")) }]}>
+            <Form.Item {...restField} name={[restField.name, "content"]} label={restField.name === 0 ? "Options" : undefined} rules={[{ required: true }, { validator: (_, value) => value?.trim() ? Promise.resolve() : Promise.reject(new Error("Option cannot be blank.")) }]}>
               <Input />
             </Form.Item>
           </Col>
           <Col>
-            <Form.Item {...field} name={[field.name, "is_correct"]} valuePropName="checked" label={field.name === 0 ? "Correct" : undefined}>
+            <Form.Item {...restField} name={[restField.name, "is_correct"]} valuePropName="checked" label={restField.name === 0 ? "Correct" : undefined}>
               <Switch />
             </Form.Item>
           </Col>
           <Col>
-            <Button danger disabled={removeBlocked} onClick={() => remove(field.name)}>-</Button>
+            <Button danger disabled={removeBlocked} onClick={() => remove(restField.name)}>-</Button>
           </Col>
         </Row>;
       })}
+      <Form.ErrorList errors={errors} />
       <Button onClick={() => add({ content: "", is_correct: false })}>Add option</Button>
     </>}</Form.List>
     <Button type="primary" htmlType="submit" loading={saving} style={{ marginTop: 12 }}>Save Question</Button>

@@ -239,4 +239,116 @@ describe("TutorQuizPage", () => {
     expect(api.updateTutorQuizActivity).not.toHaveBeenCalled();
     expect(api.updateTutorQuestion).not.toHaveBeenCalled();
   });
+
+  it("resets option Correct switch state cleanly between consecutive Add Question operations", async () => {
+    const baseQuiz = {
+      quiz_id: "q-seq",
+      activity_id: "act-seq",
+      title: "Sequential Questions Quiz",
+      description: "",
+      sequence_order: 1,
+      status: "HIDDEN" as const,
+      time_limit_minutes: 15,
+      attempts_allowed: 2,
+      grading_method: "HIGHEST" as const,
+      opening_time: null,
+      deadline: "2027-12-31T23:59:00Z",
+      required_score: 50,
+    };
+    const q1 = {
+      question_id: "q1",
+      question_type: "MCQ_SINGLE" as const,
+      content: "First question?",
+      points_awarded: 1,
+      points_deducted: 0,
+      order_index: 0,
+      options: [
+        { option_id: "o1", content: "Yes", is_correct: true, order_index: 0 },
+        { option_id: "o2", content: "No", is_correct: false, order_index: 1 },
+      ],
+    };
+    const q2 = {
+      question_id: "q2",
+      question_type: "MCQ_SINGLE" as const,
+      content: "Second question?",
+      points_awarded: 1,
+      points_deducted: 0,
+      order_index: 1,
+      options: [
+        { option_id: "o3", content: "Wrong", is_correct: false, order_index: 0 },
+        { option_id: "o4", content: "Right", is_correct: true, order_index: 1 },
+      ],
+    };
+    api.getTutorQuiz
+      .mockResolvedValueOnce({ ...baseQuiz, questions: [] })
+      .mockResolvedValueOnce({ ...baseQuiz, questions: [q1] })
+      .mockResolvedValueOnce({ ...baseQuiz, questions: [q1, q2] });
+    api.getTutorAttempts.mockResolvedValue([]);
+    api.createTutorQuestion.mockResolvedValueOnce(q1).mockResolvedValueOnce(q2);
+
+    render(
+      <App>
+        <MemoryRouter initialEntries={["/tutor/classes/c-1/content/quiz/act-seq"]}>
+          <Routes>
+            <Route path="/tutor/classes/:classId/content/quiz/:activityId" element={<TutorQuizPage />} />
+          </Routes>
+        </MemoryRouter>
+      </App>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByDisplayValue("Sequential Questions Quiz")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("tab", { name: "Questions (0)" }));
+
+    // Create question 1 with option 0 marked correct
+    fireEvent.click(screen.getByRole("button", { name: /add question/i }));
+    const modal1 = await screen.findByRole("dialog");
+    const switches1 = modal1.querySelectorAll('button[role="switch"]');
+    expect(switches1).toHaveLength(2);
+    expect(switches1[0]).toHaveAttribute("aria-checked", "false");
+    expect(switches1[1]).toHaveAttribute("aria-checked", "false");
+
+    fireEvent.change(modal1.querySelector("#content")!, { target: { value: "First question?" } });
+    fireEvent.change(modal1.querySelector("#options_0_content")!, { target: { value: "Yes" } });
+    fireEvent.change(modal1.querySelector("#options_1_content")!, { target: { value: "No" } });
+    fireEvent.click(switches1[0]);
+    expect(switches1[0]).toHaveAttribute("aria-checked", "true");
+    fireEvent.submit(modal1.querySelector("form")!);
+
+    await waitFor(() => {
+      expect(api.createTutorQuestion).toHaveBeenCalledTimes(1);
+    }, { timeout: 10000 });
+    expect(await screen.findByText("First question?", {}, { timeout: 10000 })).toBeInTheDocument();
+
+    // Immediately open Add Question for question 2: both switches MUST start false
+    fireEvent.click(screen.getByRole("button", { name: /add question/i }));
+    const modal2 = await screen.findByRole("dialog", {}, { timeout: 10000 });
+    const switches2 = modal2.querySelectorAll('button[role="switch"]');
+    expect(switches2).toHaveLength(2);
+    expect(switches2[0]).toHaveAttribute("aria-checked", "false");
+    expect(switches2[1]).toHaveAttribute("aria-checked", "false");
+
+    fireEvent.change(modal2.querySelector("#content")!, { target: { value: "Second question?" } });
+    fireEvent.change(modal2.querySelector("#options_0_content")!, { target: { value: "Wrong" } });
+    fireEvent.change(modal2.querySelector("#options_1_content")!, { target: { value: "Right" } });
+    fireEvent.click(switches2[1]);
+    fireEvent.submit(modal2.querySelector("form")!);
+
+    await waitFor(() => {
+      expect(api.createTutorQuestion).toHaveBeenCalledTimes(2);
+    }, { timeout: 10000 });
+    expect(api.createTutorQuestion).toHaveBeenNthCalledWith(
+      2,
+      "act-seq",
+      expect.objectContaining({
+        content: "Second question?",
+        options: [
+          expect.objectContaining({ content: "Wrong", is_correct: false }),
+          expect.objectContaining({ content: "Right", is_correct: true }),
+        ],
+      }),
+    );
+  }, 30_000);
 });
