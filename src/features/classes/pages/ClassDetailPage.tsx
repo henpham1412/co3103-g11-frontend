@@ -15,7 +15,7 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { ArrowLeftOutlined, CheckCircleOutlined, MessageOutlined, TeamOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, MessageOutlined, ReadOutlined, TeamOutlined } from "@ant-design/icons";
 import { isAxiosError } from "axios";
 import { Link, useParams } from "react-router-dom";
 
@@ -225,13 +225,21 @@ export default function ClassDetailPage() {
         </Typography.Text>
       </div>
       <Collapse
-        items={outline.chapters.map((chapter) => ({
+        items={outline.chapters.map((chapter, chapterIndex) => ({
           key: chapter.chapter_id,
-          label: <strong>Chapter {chapter.sequence_order + 1} · {chapter.title}</strong>,
+          label: (
+            <strong>
+              {/^chapter\s+\d+/i.test(chapter.title.trim())
+                ? chapter.title
+                : `Chapter ${chapterIndex + 1} · ${chapter.title}`}
+            </strong>
+          ),
           children: chapter.lessons.length > 0 ? (
             chapter.lessons.flatMap((lesson) => [
               <div className="class-detail__lesson" key={lesson.lesson_id}>
-                <span className="class-detail__lesson-check"><CheckCircleOutlined /></span>
+                <span className="class-detail__lesson-check" aria-hidden="true">
+                  <ReadOutlined />
+                </span>
                 <Link to={`/classes/${classId}/lessons/${lesson.lesson_id}`}>{lesson.title}</Link>
                 {lesson.estimated_duration != null && (
                   <Tag variant="filled">{lesson.estimated_duration} mins</Tag>

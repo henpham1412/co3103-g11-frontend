@@ -11,7 +11,7 @@ export type MaterialDisplay = "text" | "link" | "file" | "unavailable";
 export function getLessonNavigation(
   outline: ClassOutlineResponse | undefined,
   lessonId: string,
-): { current?: NavigableLesson; previous?: NavigableLesson; next?: NavigableLesson } {
+): { current?: NavigableLesson; previous?: NavigableLesson; next?: NavigableLesson; lessonNumber?: number } {
   const lessons = (outline?.chapters ?? []).flatMap((chapter) =>
     (chapter.lessons ?? []).map((lesson) => ({
       ...lesson,
@@ -22,7 +22,12 @@ export function getLessonNavigation(
   const index = lessons.findIndex((lesson) => lesson.lesson_id === lessonId);
 
   if (index < 0) return {};
-  return { current: lessons[index], previous: lessons[index - 1], next: lessons[index + 1] };
+  return {
+    current: lessons[index],
+    previous: lessons[index - 1],
+    next: lessons[index + 1],
+    lessonNumber: index + 1,
+  };
 }
 
 export function getMaterialDisplay(material: ClassOutlineMaterial): MaterialDisplay {

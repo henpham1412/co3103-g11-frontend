@@ -392,19 +392,18 @@ function QuizWorkspace({
   onSubmit: (result: QuizSubmitResult) => void;
 }) {
   const { message } = App.useApp();
-  const initialRemaining =
-    typeof attempt.remaining_seconds === "number" && Number.isFinite(attempt.remaining_seconds)
-      ? Math.max(0, Math.floor(attempt.remaining_seconds))
-      : Math.max(0, Math.floor((new Date(attempt.end_at).getTime() - Date.now()) / 1000));
-
-  const deadlineAnchorRef = useRef<number>(Date.now() + initialRemaining * 1000);
+  const deadlineAnchorRef = useRef<number | null>(null);
   const warnedRef = useRef(false);
 
-  const [remaining, setRemaining] = useState(initialRemaining);
+  const [remaining, setRemaining] = useState(() =>
+    typeof attempt.remaining_seconds === "number" && Number.isFinite(attempt.remaining_seconds)
+      ? Math.max(0, Math.floor(attempt.remaining_seconds))
+      : Math.max(0, Math.floor((new Date(attempt.end_at).getTime() - Date.now()) / 1000)),
+  );
   const [active, setActive] = useState(0);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [saveState, setSaveState] = useState<"saved" | "saving" | "error">("saved");
-  const [expired, setExpired] = useState(initialRemaining === 0);
+  const [expired, setExpired] = useState(() => remaining === 0);
   const [submitting, setSubmitting] = useState(false);
 
   const question = attempt.questions[active];
@@ -420,6 +419,7 @@ function QuizWorkspace({
 
   useEffect(() => {
     const timer = window.setInterval(() => {
+      if (deadlineAnchorRef.current == null) return;
       const next = Math.max(0, Math.ceil((deadlineAnchorRef.current - Date.now()) / 1000));
       setRemaining(next);
       if (next === 0) setExpired(true);

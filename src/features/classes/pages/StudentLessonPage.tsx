@@ -108,7 +108,7 @@ export default function StudentLessonPage() {
               <span>{page.classItem.tutor.full_name} · {page.classItem.class_code}</span>
             </div>
           </div>
-          <span>Lesson {navigation.current.sequence_order + 1}</span>
+          <span>Lesson {navigation.lessonNumber ?? navigation.current.sequence_order + 1}</span>
         </div>
 
         <Link to={`/classes/${classId}/discussions?lesson_id=${encodeURIComponent(lessonId)}`}>

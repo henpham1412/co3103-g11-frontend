@@ -77,6 +77,8 @@ export default function LmsWorkspaceEntry() {
     )
   }
 
+  if (access.status !== 'error') return null
+
   return (
     <div role="status" style={{ marginTop: 12 }}>
       <Alert

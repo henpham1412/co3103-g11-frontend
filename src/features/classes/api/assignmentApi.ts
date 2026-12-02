@@ -23,6 +23,8 @@ export interface AssignmentSubmission {
   assignment_id: string;
   class_member_id: string;
   student_id: string;
+  student_name?: string | null;
+  student_email?: string | null;
   file_name: string;
   mime_type: string;
   size_bytes: number;
