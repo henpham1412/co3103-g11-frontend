@@ -5,7 +5,7 @@ import {
 } from "antd";
 import {
   ArrowLeftOutlined, BookOutlined, DeleteOutlined, EditOutlined, FileTextOutlined,
-  LinkOutlined, PlusOutlined, UpOutlined, DownOutlined, VideoCameraOutlined,
+  LinkOutlined, PlusOutlined, ArrowUpOutlined, ArrowDownOutlined, VideoCameraOutlined,
 } from "@ant-design/icons";
 import { Link, useParams } from "react-router-dom";
 import TutorWorkspaceLayout from "../../../components/layout/TutorWorkspaceLayout";
@@ -27,6 +27,22 @@ type Editor = { kind: "chapter"; item?: TutorChapter } | { kind: "lesson"; chapt
 // ChapterService.validateContentTitle rejects a chapter or lesson title over 150 characters.
 // Material titles are TEXT on the server and carry no such cap.
 const CONTENT_TITLE_LIMIT = 150;
+
+function ReorderControls({ label, locked, first, last, move }: {
+  label: string;
+  locked: boolean;
+  first: boolean;
+  last: boolean;
+  move: (direction: -1 | 1) => void;
+}) {
+  return <div className="tutor-reorder-buttons" role="group" aria-label={`Reorder ${label}`}>
+    <span>Reorder</span>
+    <Button aria-label={`Move ${label} up`} title="Move up" icon={<ArrowUpOutlined />}
+      disabled={locked || first} onClick={() => move(-1)} />
+    <Button aria-label={`Move ${label} down`} title="Move down" icon={<ArrowDownOutlined />}
+      disabled={locked || last} onClick={() => move(1)} />
+  </div>;
+}
 
 export default function TutorContentManagementPage() {
   const { classId = "" } = useParams();
@@ -371,7 +387,8 @@ function TutorContentManagementView({ classId }: { classId: string }) {
               {outline.chapters.map((chapter, chapterIndex) => (
                 <section className="tutor-chapter-card" key={chapter.chapter_id}>
                   <header className="tutor-chapter-card__header">
-                    <span className="tutor-reorder-buttons"><Button aria-label="Move chapter up" size="small" type="text" icon={<UpOutlined />} disabled={writeLocked || chapterIndex === 0} onClick={() => moveChapter(chapterIndex, -1)} /><Button aria-label="Move chapter down" size="small" type="text" icon={<DownOutlined />} disabled={writeLocked || chapterIndex === outline.chapters.length - 1} onClick={() => moveChapter(chapterIndex, 1)} /></span>
+                    <ReorderControls label={chapter.title} locked={writeLocked} first={chapterIndex === 0}
+                            last={chapterIndex === outline.chapters.length - 1} move={direction => moveChapter(chapterIndex, direction)} />
                     <div className="tutor-chapter-card__title"><strong>Chapter {chapterIndex + 1} · {chapter.title}</strong><span>{chapter.lessons.length} lessons · {chapter.lessons.reduce((sum, lesson) => sum + lesson.materials.length, 0)} materials</span></div>
                     <div className="tutor-content-actions"><VisibilitySwitch status={chapter.status} pending={busy === `visibility:${chapter.chapter_id}`} disabled={writeLocked} onChange={(value) => toggleVisibility("chapter", chapter.chapter_id, value)} />{!archived && <Button icon={<PlusOutlined />} disabled={writeLocked} onClick={() => openEditor({ kind: "lesson", chapter })}>Add Lesson</Button>}{!archived && <Button type="text" icon={<EditOutlined />} disabled={writeLocked} aria-label={`Edit ${chapter.title}`} onClick={() => openEditor({ kind: "chapter", item: chapter })} />}{!archived && <Tooltip title="Delete chapter"><Popconfirm title="Delete this chapter and its contents?" description="The backend will keep it if learning records depend on it." onConfirm={() => remove("chapter", chapter.chapter_id)}><Button type="text" danger icon={<DeleteOutlined />} disabled={writeLocked} aria-label={`Delete ${chapter.title}`} /></Popconfirm></Tooltip>}</div>
                   </header>
@@ -379,13 +396,15 @@ function TutorContentManagementView({ classId }: { classId: string }) {
                     {chapter.lessons.map((lesson, lessonIndex) => (
                       <article className="tutor-lesson-card" key={lesson.lesson_id}>
                         <header className="tutor-lesson-card__header">
-                          <span className="tutor-reorder-buttons"><Button aria-label="Move lesson up" size="small" type="text" icon={<UpOutlined />} disabled={writeLocked || lessonIndex === 0} onClick={() => moveLesson(chapter, lessonIndex, -1)} /><Button aria-label="Move lesson down" size="small" type="text" icon={<DownOutlined />} disabled={writeLocked || lessonIndex === chapter.lessons.length - 1} onClick={() => moveLesson(chapter, lessonIndex, 1)} /></span>
+                          <ReorderControls label={lesson.title} locked={writeLocked} first={lessonIndex === 0}
+                            last={lessonIndex === chapter.lessons.length - 1} move={direction => moveLesson(chapter, lessonIndex, direction)} />
                           <div className="tutor-chapter-card__title"><strong>{chapterIndex + 1}.{lessonIndex + 1} · {lesson.title}</strong><span>{lesson.estimated_duration ?? "—"} mins{lesson.status === "HIDDEN" ? " · Hidden from students" : ""}{chapter.status === "HIDDEN" && lesson.status === "PUBLISHED" ? " · Published, but hidden with its chapter" : ""}</span></div>
                           <div className="tutor-content-actions"><VisibilitySwitch status={lesson.status} pending={busy === `visibility:${lesson.lesson_id}`} disabled={writeLocked} onChange={(value) => toggleVisibility("lesson", lesson.lesson_id, value)} />{!archived && <Button size="small" type="text" icon={<EditOutlined />} disabled={writeLocked} aria-label={`Edit ${lesson.title}`} onClick={() => openEditor({ kind: "lesson", chapter, item: lesson })} />}{!archived && <Popconfirm title="Delete this lesson?" onConfirm={() => remove("lesson", lesson.lesson_id)}><Button size="small" type="text" danger icon={<DeleteOutlined />} disabled={writeLocked} aria-label={`Delete ${lesson.title}`} /></Popconfirm>}</div>
                         </header>
                         {lesson.materials.length === 0 && <Typography.Text className="tutor-material-empty" type="secondary">No materials in this lesson yet.</Typography.Text>}
                         {lesson.materials.map((material, materialIndex) => <div className="tutor-material-row" key={material.material_id}>
-                          <span className="tutor-reorder-buttons"><Button aria-label={`Move ${material.title} up`} size="small" type="text" icon={<UpOutlined />} disabled={writeLocked || materialIndex === 0} onClick={() => moveMaterial(lesson, materialIndex, -1)} /><Button aria-label={`Move ${material.title} down`} size="small" type="text" icon={<DownOutlined />} disabled={writeLocked || materialIndex === lesson.materials.length - 1} onClick={() => moveMaterial(lesson, materialIndex, 1)} /></span>
+                          <ReorderControls label={material.title} locked={writeLocked} first={materialIndex === 0}
+                            last={materialIndex === lesson.materials.length - 1} move={direction => moveMaterial(lesson, materialIndex, direction)} />
                           <div className="tutor-material-row__icon">{material.material_type === "URL" ? <LinkOutlined /> : material.material_type === "VIDEO" ? <VideoCameraOutlined /> : <FileTextOutlined />}</div>
                           <div className="tutor-material-row__title"><strong>{material.title}</strong><span>{material.material_type === "TEXT" ? "Rich Text" : material.material_type}{material.material_type === "DOCUMENT" || material.material_type === "VIDEO" ? (isStoredMaterialFile(material.file_url) ? " · students download through the LMS API" : " · students open the external link") : ""}{!material.content && !material.file_url ? " · no content stored yet" : ""}{material.status === "PUBLISHED" && (chapter.status === "HIDDEN" || lesson.status === "HIDDEN") ? " · Published, but hidden with its parent" : ""}</span></div>
                           <VisibilitySwitch status={material.status} pending={busy === `visibility:${material.material_id}`} disabled={writeLocked} onChange={(value) => toggleVisibility("material", material.material_id, value)} />
