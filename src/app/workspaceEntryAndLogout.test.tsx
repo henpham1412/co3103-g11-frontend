@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { ConfigProvider } from 'antd'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
@@ -47,6 +47,10 @@ describe('Workstream A — Role-aware LMS entry, Student Dashboard, and logout h
     server.use(
       http.get(`${lmsBase}/me/access`, () =>
         HttpResponse.json({ user_id: validUser.userId, provisioned: true, access_status: 'ACTIVE', lms_role: 'STUDENT' })),
+      http.get(`${lmsBase}/me/assessment-history`, ({ request }) => {
+        expect(new URL(request.url).searchParams.get('size')).toBe('1')
+        return HttpResponse.json({ items: [], page: 1, size: 1, total_items: 0, total_pages: 0 })
+      }),
       http.get(`${lmsBase}/me/classes`, () =>
         HttpResponse.json({
           items: [
@@ -101,11 +105,13 @@ describe('Workstream A — Role-aware LMS entry, Student Dashboard, and logout h
       expect(openStudent).toHaveAttribute('href', '/dashboard')
       await user.click(openStudent)
 
-      expect(await screen.findByRole('heading', { name: 'Student Dashboard' }, uiReady)).toBeInTheDocument()
-      expect(await screen.findByText('Java Fundamentals', {}, uiReady)).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'My learning' }, uiReady)).toBeInTheDocument()
+      expect(await screen.findByRole('link', { name: 'Java Fundamentals' }, uiReady)).toBeInTheDocument()
       expect(screen.getByText('2 of 3 lessons complete')).toBeInTheDocument()
-      expect(screen.getByText('No published lessons are available in this class yet.')).toBeInTheDocument()
+      expect(screen.getByText('No published lessons yet')).toBeInTheDocument()
       expect(screen.queryByText('0 of 0 lessons complete')).not.toBeInTheDocument()
+      const historyMetric = screen.getByText('Assessment records').closest('article')!
+      expect(await within(historyMetric).findByText('0', { selector: '.polish-sr' }, uiReady)).toBeInTheDocument()
       expect(screen.getByText('Pending approval')).toBeInTheDocument()
       expect(screen.getByText('Archived')).toBeInTheDocument()
       expect(screen.getAllByRole('link', { name: /Assessment History/i }).length).toBeGreaterThan(0)

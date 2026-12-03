@@ -1,3 +1,6 @@
+import coordinatesCover from '@/assets/course-fallbacks/coordinates.svg'
+import folioCover from '@/assets/course-fallbacks/folio.svg'
+import waveformsCover from '@/assets/course-fallbacks/waveforms.svg'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { App } from 'antd'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -444,12 +447,16 @@ describe('FE-3 class catalog', () => {
 
     const brokenCard = await cardOf('Course 1')
     const missingCard = await cardOf('Course 2')
-    expect(missingCard.querySelector('img')).toBeNull()
+    const localCovers = [coordinatesCover, folioCover, waveformsCover]
+    const fallback = missingCard.querySelector('img.course-cover-art')
+    expect(fallback).toHaveAttribute('alt', '')
+    expect(localCovers).toContain(fallback?.getAttribute('src'))
 
     fireEvent.error(within(brokenCard).getByRole('img', { name: 'Course 1 cover' }))
 
-    await waitFor(() => expect(brokenCard.querySelector('img')).toBeNull())
-    expect(brokenCard.querySelector('.class-catalog__cover-lines')).not.toBeNull()
+    await waitFor(() => expect(brokenCard.querySelector('img.course-cover-art')).toHaveAttribute('alt', ''))
+    expect(localCovers).toContain(brokenCard.querySelector('img.course-cover-art')?.getAttribute('src'))
+    expect(within(brokenCard).queryByRole('img', { name: 'Course 1 cover' })).not.toBeInTheDocument()
   })
 
 })
