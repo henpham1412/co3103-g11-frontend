@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -113,4 +113,49 @@ describe('AdminReportsPage', () => {
       await waitFor(() => expect(seenClassIds.at(-1)).toBeNull())
     } finally { view.close() }
   })
+  it('derives mutually exclusive quiz counts for mixed results, an all-graded class, and empty results', async () => {
+    let empty = false
+    server.use(
+      http.get(`${BASE}/admin/users/${USER_ID}`, () => HttpResponse.json(adminUser())),
+      http.get(`${BASE}/admin/reports/:type`, ({ params, request }) => {
+        const type = String(params.type) as keyof typeof operationalData
+        const classId = new URL(request.url).searchParams.get('class_id')
+        if (type !== 'assessment') return HttpResponse.json({ report_type: type, filters: classId ? { class_id: classId } : {}, data: operationalData[type] })
+        const counts = empty ? [0, 0, 0] : classId ? [0, 4, 4] : [2, 5, 3]
+        const [inProgress, submitted, graded] = counts
+        return HttpResponse.json({
+          report_type: type,
+          filters: classId ? { class_id: classId } : {},
+          data: {
+            ...operationalData.assessment,
+            total_quiz_attempts: inProgress + submitted,
+            in_progress_quiz_attempts: inProgress,
+            submitted_quiz_attempts: submitted,
+            graded_quiz_attempts: graded,
+            average_quiz_attempt_score: empty ? null : 0,
+          },
+        })
+      }),
+    )
+    const view = mountOperationalReportsPage()
+    try {
+      const quizChart = async () => within(await screen.findByRole('group', { name: 'Quiz attempt status values' }))
+      expect((await quizChart()).getByRole('button', { name: 'In progress 2' })).toBeInTheDocument()
+      expect((await quizChart()).getByRole('button', { name: 'Submitted awaiting grade 2' })).toBeInTheDocument()
+      expect((await quizChart()).getByRole('button', { name: 'Graded attempts 3' })).toBeInTheDocument()
+
+      fireEvent.change(screen.getByLabelText('Class UUID (optional)'), { target: { value: CLASS_ID } })
+      fireEvent.click(screen.getByRole('button', { name: 'Apply filter' }))
+      expect(await (await quizChart()).findByRole('button', { name: 'Graded attempts 4' })).toBeInTheDocument()
+      expect((await quizChart()).getByRole('button', { name: 'Submitted awaiting grade 0' })).toBeInTheDocument()
+
+      empty = true
+      fireEvent.click(screen.getByRole('button', { name: 'All classes' }))
+      expect(await (await quizChart()).findByRole('button', { name: 'Graded attempts 0' })).toBeInTheDocument()
+      expect((await quizChart()).getByRole('button', { name: 'In progress 0' })).toBeInTheDocument()
+      expect((await quizChart()).getByRole('button', { name: 'Submitted awaiting grade 0' })).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: 'Quiz attempts Unavailable' })).toBeInTheDocument()
+    } finally { view.close() }
+  })
+
 })

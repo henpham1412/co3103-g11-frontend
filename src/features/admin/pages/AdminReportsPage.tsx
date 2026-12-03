@@ -331,7 +331,7 @@ export default function AdminReportsPage() {
               <div className="report-chart-layout" key={assessmentKey}>
                 <MetricChart kind="bars" title="Quiz attempt status" data={[
                   { label: "In progress", value: assessmentReport.data.in_progress_quiz_attempts, color: chartColors[0] },
-                  { label: "Submitted and ungraded", value: assessmentReport.data.submitted_quiz_attempts, color: chartColors[3] },
+                  { label: "Submitted awaiting grade", value: assessmentReport.data.submitted_quiz_attempts - assessmentReport.data.graded_quiz_attempts, color: chartColors[3] },
                   { label: "Graded attempts", value: assessmentReport.data.graded_quiz_attempts, color: chartColors[1] },
                 ]} />
                 <MetricChart kind="bars" title="Assignment submission status" data={[
