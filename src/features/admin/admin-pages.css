@@ -178,3 +178,6 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+.admin-audit-id { word-break: normal; overflow-wrap: normal; }

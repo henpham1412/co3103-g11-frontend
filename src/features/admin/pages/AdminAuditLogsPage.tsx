@@ -95,6 +95,10 @@ function AuditDetailsView({ details }: { details: AuditDetails }) {
   )
 }
 
+function AuditId({ value }: { value: string }) {
+  return <span className="admin-mono admin-audit-id">{value}</span>
+}
+
 export default function AdminAuditLogsPage() {
   const [actorIdInput, setActorIdInput] = useState('')
   const [actionInput, setActionInput] = useState('ALL')
@@ -356,11 +360,11 @@ export default function AdminAuditLogsPage() {
                             {entry.entity_type}
                           </Typography.Text>
                         )}
-                        <div className="admin-mono" style={{ fontSize: 12 }}>{entry.entity_id}</div>
+                        <div><AuditId value={entry.entity_id} /></div>
                       </td>
                       <td>
                         {entry.actor_name && <div><strong>{entry.actor_name}</strong></div>}
-                        <span className="admin-mono" style={{ fontSize: 12 }}>{entry.actor_id}</span>
+                        <AuditId value={entry.actor_id} />
                       </td>
                       <td>{summarizeDetails(entry.details)}</td>
                       <td>
@@ -436,12 +440,12 @@ export default function AdminAuditLogsPage() {
               <Descriptions.Item label="Action"><Tag>{activeEntry.action}</Tag></Descriptions.Item>
               <Descriptions.Item label="Actor">
                 {activeEntry.actor_name && <div><strong>{activeEntry.actor_name}</strong></div>}
-                <span className="admin-mono">{activeEntry.actor_id}</span>
+                <AuditId value={activeEntry.actor_id} />
               </Descriptions.Item>
               <Descriptions.Item label="Entity Type">{activeEntry.entity_type}</Descriptions.Item>
               <Descriptions.Item label="Entity">
                 {activeEntry.entity_label && <div><strong>{activeEntry.entity_label}</strong></div>}
-                <span className="admin-mono">{activeEntry.entity_id}</span>
+                <AuditId value={activeEntry.entity_id} />
               </Descriptions.Item>
             </Descriptions>
 

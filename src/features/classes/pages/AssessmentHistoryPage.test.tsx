@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { HttpResponse, http } from 'msw'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -139,7 +139,7 @@ it('filters by assessment type and opens the quiz result drawer (F12)', async ()
 
   fireEvent.click(screen.getByRole('button', { name: /View result/i }));
   expect(await screen.findByText('Quiz result · Quiz 1')).toBeInTheDocument();
-  expect(await screen.findByText('Passed')).toBeInTheDocument();
+  expect(await within(screen.getByRole('dialog')).findByText('Passed')).toBeInTheDocument();
 });
 
 it('filters by an archived class beyond the first 100 memberships', async () => {
@@ -189,3 +189,38 @@ it('filters by an archived class beyond the first 100 memberships', async () => 
   expect(await screen.findByText('Quiz 101')).toBeInTheDocument();
   expect(requestedClassIds).toEqual([null, 'archived']);
 });
+
+it('renders one accessible compact record list without a second data request', async () => {
+  const matchMedia = window.matchMedia
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    ...matchMedia(query), matches: query === '(max-width: 1199px)',
+  }))
+  let reads = 0
+  server.use(http.get(endpoint, () => {
+    reads++
+    return HttpResponse.json({
+      items: [
+        { ...row(1, 'SUBMITTED', 0), final_score: 0, passed: false, class_title: 'First Class', class_status: 'ACTIVE' },
+        { ...row(2, 'SUBMITTED', 80), class_title: 'Archived Class', class_status: 'ARCHIVED' },
+        { ...row(3, 'GRADED', 91), type: 'ASSIGNMENT', attempt_id: null, submission_id: 'submission-1' },
+      ],
+      page: 1, size: 20, total_items: 3, total_pages: 1,
+    })
+  }))
+  const ui = show()
+  try {
+    const list = within(await screen.findByRole('list', { name: 'Assessment records' }))
+    expect(list.getAllByRole('listitem')).toHaveLength(3)
+    expect(list.getByText('Final: 0%')).toBeInTheDocument()
+    expect(list.getByText('Not passed')).toBeInTheDocument()
+    expect(list.getByText('First Class')).toBeInTheDocument()
+    expect(list.getAllByText('Review topic')).toHaveLength(3)
+    expect(list.getAllByRole('button', { name: 'View result' })).toHaveLength(1)
+    expect(list.getByRole('button', { name: 'Download file' })).toBeEnabled()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(reads).toBe(1)
+  } finally {
+    ui.unmount()
+    vi.stubGlobal('matchMedia', matchMedia)
+  }
+})

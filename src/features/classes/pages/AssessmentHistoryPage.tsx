@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Alert, App, Button, Card, Empty, Pagination, Segmented, Select, Space, Spin, Table, Tag, Typography } from "antd";
 import { ClockCircleOutlined, DownloadOutlined, EyeOutlined } from "@ant-design/icons";
 import { Link } from "react-router-dom";
@@ -11,6 +11,7 @@ import QuizResultDrawer from "../components/QuizResultDrawer";
 import { useProgressResource } from "../hooks/useProgressResource";
 import type { AssessmentHistoryItem } from "../quiz-types";
 import type { StudentClassSummary } from "../types";
+import "./assessment-history.css";
 
 const PAGE_SIZE = 20;
 
@@ -26,8 +27,56 @@ function statusTag(item: AssessmentHistoryItem) {
   return <Tag color="green">Submitted · graded</Tag>;
 }
 
+// The wide table shares the viewport with the Student sidebar above 760px.
+const compactQuery = "(max-width: 1199px)";
+const compactSnapshot = () => window.matchMedia(compactQuery).matches;
+function subscribeToCompactLayout(listener: () => void) {
+  const media = window.matchMedia(compactQuery);
+  media.addEventListener("change", listener);
+  return () => media.removeEventListener("change", listener);
+}
+
+function AssessmentType({ type }: { type: AssessmentHistoryItem["type"] }) {
+  return <Tag color={type === "QUIZ" ? "blue" : "orange"}>{type === "QUIZ" ? "Quiz" : "Assignment"}</Tag>;
+}
+
+function AssessmentTitle({ item }: { item: AssessmentHistoryItem }) {
+  return item.lesson_id
+    ? <Link to={`/classes/${item.class_id}/lessons/${item.lesson_id}/activities/${item.activity_id}`}>{item.activity_title}</Link>
+    : item.activity_title;
+}
+
+function AssessmentClass({ item }: { item: AssessmentHistoryItem }) {
+  return <Space size={6} wrap>
+    <Link to={`/classes/${item.class_id}`}>{item.class_title || "View class"}</Link>
+    {item.class_status === "ARCHIVED" && <Tag>Archived</Tag>}
+  </Space>;
+}
+
+function AssessmentStatus({ item }: { item: AssessmentHistoryItem }) {
+  return <Space size={4} wrap>
+    {statusTag(item)}
+    {item.is_late && <Tag color="orange"><ClockCircleOutlined /> Late</Tag>}
+    {item.auto_submitted && <Tag color="orange">Auto-submitted</Tag>}
+  </Space>;
+}
+
+const attemptLabel = (item: AssessmentHistoryItem) =>
+  item.type === "QUIZ" ? `Attempt ${item.attempt_number ?? "—"}` : "Submission";
+const scoreLabel = (score: number | null) => score == null ? "—" : `${score}%`;
+const submittedLabel = (value: string | null) => value ? new Date(value).toLocaleString() : "—";
+
+function FinalGrade({ item }: { item: AssessmentHistoryItem }) {
+  if (item.type !== "QUIZ" || item.final_score == null) return null;
+  return <Typography.Text type="secondary" className="assessment-history__final">
+    <span>Final: {scoreLabel(item.final_score)}</span>
+    {item.passed != null && <Tag color={item.passed ? "green" : "red"}>{item.passed ? "Passed" : "Not passed"}</Tag>}
+  </Typography.Text>;
+}
+
 export default function AssessmentHistoryPage() {
   const { message } = App.useApp();
+  const compact = useSyncExternalStore(subscribeToCompactLayout, compactSnapshot, () => false);
   const [page, setPage] = useState(1);
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("ALL");
   const [classFilter, setClassFilter] = useState<string>("ALL");
@@ -102,9 +151,22 @@ export default function AssessmentHistoryPage() {
       ? `asg:${item.submission_id}`
       : `quiz:${item.attempt_id ?? item.activity_id}`;
 
+  function renderAction(item: AssessmentHistoryItem) {
+    const attemptId = item.attempt_id;
+    if (item.type === "QUIZ" && item.status === "SUBMITTED" && attemptId && item.class_status !== "ARCHIVED") {
+      return <Button size="small" icon={<EyeOutlined aria-hidden="true" />}
+        onClick={() => setSelectedQuizResult({ attemptId, title: item.activity_title })}>View result</Button>;
+    }
+    if (item.type === "ASSIGNMENT" && item.submission_id) {
+      return <Button size="small" icon={<DownloadOutlined aria-hidden="true" />} loading={downloadingSubmissionId === item.submission_id}
+        onClick={() => void handleDownloadSubmission(item)}>Download file</Button>;
+    }
+    return null;
+  }
+
   return (
     <StudentWorkspaceLayout currentPage="Assessment History">
-      <main style={{ maxWidth: 1200, margin: "0 auto", padding: 32 }}>
+      <main className="assessment-history">
         <Typography.Title level={2}>Assessment history</Typography.Title>
         <Typography.Paragraph type="secondary">
           Your quiz attempts and assignment submissions across classes.
@@ -138,7 +200,7 @@ export default function AssessmentHistoryPage() {
             value={classFilter}
             options={classOptions}
             showSearch={{ optionFilterProp: "label" }}
-            style={{ minWidth: 240 }}
+            className="assessment-history__class-filter"
             onChange={(value) => {
               setClassFilter(value);
               setPage(1);
@@ -157,123 +219,42 @@ export default function AssessmentHistoryPage() {
             action={<Button onClick={retry}>Try again</Button>}
           />
         ) : (
-          <Card>
-            {data?.items.length ? (
-              <Table
+          <Card className="assessment-history__results">
+            {data?.items.length ? compact ? (
+              <ul className="assessment-history__records" aria-label="Assessment records">
+                {data.items.map(item => {
+                  const action = renderAction(item);
+                  return <li key={rowKey(item)}>
+                    <div className="assessment-history__record-type"><AssessmentType type={item.type} /></div>
+                    <h3><AssessmentTitle item={item} /></h3>
+                    <dl className="assessment-history__record-fields">
+                      <div><dt>Class</dt><dd><AssessmentClass item={item} /></dd></div>
+                      <div><dt>Attempt / Submission</dt><dd>{attemptLabel(item)}</dd></div>
+                      <div><dt>Score</dt><dd>{scoreLabel(item.score)}<FinalGrade item={item} /></dd></div>
+                      <div><dt>Status</dt><dd><AssessmentStatus item={item} /></dd></div>
+                      <div><dt>Submitted</dt><dd>{submittedLabel(item.submitted_at)}</dd></div>
+                      <div className="assessment-history__feedback"><dt>Feedback</dt><dd>{item.feedback ?? "—"}</dd></div>
+                    </dl>
+                    {action && <div className="assessment-history__action">{action}</div>}
+                  </li>;
+                })}
+              </ul>
+            ) : (
+              <Table<AssessmentHistoryItem>
                 rowKey={rowKey}
                 dataSource={data.items}
                 pagination={false}
+                scroll={{ x: 1030 }}
                 columns={[
-                  {
-                    title: "Type",
-                    dataIndex: "type",
-                    render: (type: AssessmentHistoryItem["type"]) => (
-                      <Tag color={type === "QUIZ" ? "blue" : "orange"}>
-                        {type === "QUIZ" ? "Quiz" : "Assignment"}
-                      </Tag>
-                    ),
-                  },
-                  {
-                    title: "Title",
-                    dataIndex: "activity_title",
-                    render: (title: string, item: AssessmentHistoryItem) =>
-                      item.lesson_id ? (
-                        <Link to={`/classes/${item.class_id}/lessons/${item.lesson_id}/activities/${item.activity_id}`}>
-                          {title}
-                        </Link>
-                      ) : (
-                        title
-                      ),
-                  },
-                  {
-                    title: "Class",
-                    dataIndex: "class_id",
-                    render: (id: string, item: AssessmentHistoryItem) => (
-                      <Space size={6} wrap>
-                        <Link to={`/classes/${id}`}>{item.class_title || "View class"}</Link>
-                        {item.class_status === "ARCHIVED" && <Tag color="default">Archived</Tag>}
-                      </Space>
-                    ),
-                  },
-                  {
-                    title: "Attempt / Submission",
-                    render: (_: unknown, item: AssessmentHistoryItem) =>
-                      item.type === "QUIZ" ? `Attempt ${item.attempt_number ?? "—"}` : "Submission",
-                  },
-                  {
-                    title: "Score",
-                    dataIndex: "score",
-                    render: (value: number | null, item: AssessmentHistoryItem) => (
-                      <div>
-                        <div>{value == null ? "—" : `${value}%`}</div>
-                        {item.type === "QUIZ" && item.final_score != null && (
-                          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                            Final: {item.final_score}%
-                            {item.passed != null ? ` · ${item.passed ? "Passed" : "Not passed"}` : ""}
-                          </Typography.Text>
-                        )}
-                      </div>
-                    ),
-                  },
-                  {
-                    title: "Status",
-                    render: (_: unknown, item: AssessmentHistoryItem) => (
-                      <Space size={4} wrap>
-                        {statusTag(item)}
-                        {item.is_late && (
-                          <Tag color="orange">
-                            <ClockCircleOutlined /> Late
-                          </Tag>
-                        )}
-                        {item.auto_submitted && <Tag color="orange">Auto-submitted</Tag>}
-                      </Space>
-                    ),
-                  },
-                  {
-                    title: "Submitted",
-                    dataIndex: "submitted_at",
-                    render: (value: string | null) =>
-                      value ? new Date(value).toLocaleString() : "—",
-                  },
-                  {
-                    title: "Feedback",
-                    dataIndex: "feedback",
-                    render: (value: string | null) => value ?? "—",
-                  },
-                  {
-                    title: "Details",
-                    render: (_: unknown, item: AssessmentHistoryItem) => {
-                      if (item.type === "QUIZ" && item.status === "SUBMITTED" && item.attempt_id && item.class_status !== "ARCHIVED") {
-                        return (
-                          <Button
-                            size="small"
-                            icon={<EyeOutlined />}
-                            onClick={() =>
-                              setSelectedQuizResult({
-                                attemptId: item.attempt_id!,
-                                title: item.activity_title,
-                              })
-                            }
-                          >
-                            View result
-                          </Button>
-                        );
-                      }
-                      if (item.type === "ASSIGNMENT" && item.submission_id) {
-                        return (
-                          <Button
-                            size="small"
-                            icon={<DownloadOutlined />}
-                            loading={downloadingSubmissionId === item.submission_id}
-                            onClick={() => void handleDownloadSubmission(item)}
-                          >
-                            Download file
-                          </Button>
-                        );
-                      }
-                      return "—";
-                    },
-                  },
+                  { title: "Type", width: 105, render: (_, item) => <AssessmentType type={item.type} /> },
+                  { title: "Title", render: (_, item) => <AssessmentTitle item={item} /> },
+                  { title: "Class", render: (_, item) => <AssessmentClass item={item} /> },
+                  { title: "Record", width: 95, render: (_, item) => attemptLabel(item) },
+                  { title: "Score", width: 103, render: (_, item) => <>{scoreLabel(item.score)}<FinalGrade item={item} /></> },
+                  { title: "Status", width: 195, render: (_, item) => <AssessmentStatus item={item} /> },
+                  { title: "Submitted", dataIndex: "submitted_at", width: 138, render: submittedLabel },
+                  { title: "Feedback", dataIndex: "feedback", render: (value: string | null) => value ?? "—" },
+                  { title: "Details", width: 140, render: (_, item) => renderAction(item) ?? "—" },
                 ]}
               />
             ) : (
