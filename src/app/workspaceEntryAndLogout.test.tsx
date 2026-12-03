@@ -142,17 +142,29 @@ describe('Workstream A — Role-aware LMS entry, Student Dashboard, and logout h
     }
   })
 
-  it('shows distinct unprovisioned and network-error states on overview without guessing a role', async () => {
+  it.each([
+    ['SUSPENDED', 'LMS workspace access is suspended'],
+    ['UNPROVISIONED', 'LMS access is not provisioned'],
+    ['UNAVAILABLE', 'Could not verify LMS workspace access'],
+  ])('shows verified overview access state and keeps profile management for %s', async (status, notice) => {
     tokenStorage.saveSession(authSession())
     server.use(
       http.get(`${lmsBase}/me/access`, () =>
-        HttpResponse.json({ user_id: validUser.userId, provisioned: false, access_status: 'UNPROVISIONED', lms_role: null })),
+        status === 'UNAVAILABLE'
+          ? HttpResponse.json({ code: 'UNAVAILABLE', message: 'Try again', details: [] }, { status: 503 })
+          : HttpResponse.json({ user_id: validUser.userId, provisioned: status === 'SUSPENDED', access_status: status, lms_role: null })),
     )
 
     const mounted = mountAt('/')
     try {
-      expect(await screen.findByText('LMS access is not provisioned', {}, uiReady)).toBeInTheDocument()
-      expect(screen.queryByRole('link', { name: /Workspace/i })).not.toBeInTheDocument()
+      expect(await screen.findByText(notice, {}, uiReady)).toBeInTheDocument()
+      expect(screen.getByText('You are signed in to Central Identity.')).toBeVisible()
+      expect(screen.queryByText(/learning workspace is ready/i)).not.toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /Open Student Workspace|Open Tutor Workspace|Administrator workspace/i })).not.toBeInTheDocument()
+      expect(within(screen.getByRole('link', { name: 'G11 LMS home' })).getByText('G11 LMS')).toBeVisible()
+      expect(screen.getByRole('link', { name: 'G11 LMS home' }).querySelector('img')).toHaveAttribute('alt', '')
+      await userEvent.setup().click(screen.getByRole('button', { name: 'My profile' }))
+      expect(await screen.findByRole('link', { name: 'Account Profile' })).toHaveAttribute('href', '/profile')
     } finally {
       mounted.close()
     }

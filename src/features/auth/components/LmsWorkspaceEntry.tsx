@@ -15,9 +15,8 @@ function SafeLink({ to, children, primary = false }: { to: string; children: str
 
 export default function LmsWorkspaceEntry() {
   const { access, provided, recheck } = useLmsAccess()
-  if (!provided || access.status === 'idle') return null
-
-  if (access.status === 'loading') {
+  if (!provided) return null
+  if (access.status === 'idle' || access.status === 'loading') {
     return (
       <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12 }}>
         <Spin size="small" />

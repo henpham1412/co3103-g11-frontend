@@ -1,3 +1,4 @@
+import brand from '@/assets/brand/g11-mark.svg'
 import { useId, useRef, useState } from 'react'
 import { DownOutlined } from '@ant-design/icons'
 import { Dropdown } from 'antd'
@@ -44,7 +45,7 @@ export function AppHeader() {
     <header className="app-header">
       <div className="app-header-context">
         <Link className="app-brand" to="/" aria-label="G11 LMS home">
-          <span className="app-logo" aria-hidden="true">G11</span>
+          <img className="app-logo" src={brand} width={36} height={36} alt="" />
           <span>G11 LMS</span>
         </Link>
         <span className="app-header-separator" aria-hidden="true">|</span>
