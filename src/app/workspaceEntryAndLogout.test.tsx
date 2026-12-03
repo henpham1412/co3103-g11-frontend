@@ -158,6 +158,31 @@ describe('Workstream A — Role-aware LMS entry, Student Dashboard, and logout h
     }
   })
 
+  it('signs out from the Student workspace with its navigation open', async () => {
+    tokenStorage.saveSession(authSession())
+    sessionStorage.setItem('quiz-attempt:act-1', 'attempt-stale')
+    server.use(
+      http.get(`${lmsBase}/me/assessment-history`, () =>
+        HttpResponse.json({ items: [], page: 1, size: 1, total_items: 0, total_pages: 0 })),
+    )
+
+    const user = userEvent.setup()
+    const mounted = mountAt('/dashboard')
+    try {
+      const menu = await screen.findByRole('button', { name: 'Menu' }, uiReady)
+      await user.click(menu)
+      expect(menu).toHaveAttribute('aria-expanded', 'true')
+      await user.click(screen.getByRole('button', { name: 'Sign out' }))
+      await screen.findByRole('heading', { name: 'Sign In to G11 LMS' }, uiReady)
+      expect(mounted.router.state.location.pathname).toBe('/login')
+      expect(mounted.router.state.location.state).toBeNull()
+      expect(tokenStorage.getSession()).toBeNull()
+      expect(sessionStorage.getItem('quiz-attempt:act-1')).toBeNull()
+    } finally {
+      mounted.close()
+    }
+  })
+
   it('clears the previous protected route on explicit sign-out so the next account lands safely on overview (F08)', async () => {
     tokenStorage.saveSession(authSession())
     sessionStorage.setItem('quiz-attempt:act-1', 'attempt-stale')
