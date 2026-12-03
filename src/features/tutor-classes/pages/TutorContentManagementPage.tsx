@@ -30,6 +30,10 @@ const CONTENT_TITLE_LIMIT = 150;
 
 export default function TutorContentManagementPage() {
   const { classId = "" } = useParams();
+  return <TutorContentManagementView key={classId} classId={classId} />;
+}
+
+function TutorContentManagementView({ classId }: { classId: string }) {
   const { message } = App.useApp();
   const [classDetails, setClassDetails] = useState<ClassCatalogItem>();
   const [outline, setOutline] = useState<TutorOutline>();
@@ -54,7 +58,16 @@ export default function TutorContentManagementPage() {
       getClassDetails(classId, controller.signal),
       getTutorOutline(classId, controller.signal),
     ])
-      .then(([details, result]) => { setClassDetails(details); setOutline(result); setError(undefined); setPermissionDenied(false); })
+      .then(([details, result]) => {
+        if (controller.signal.aborted) return;
+        if (details.class_id !== classId || (details.status !== "ACTIVE" && details.status !== "ARCHIVED")) {
+          throw new Error("The LMS did not verify this class status.");
+        }
+        setClassDetails(details);
+        setOutline(result);
+        setError(undefined);
+        setPermissionDenied(false);
+      })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         if (normalizeApiError(cause).status === 403) setPermissionDenied(true);
@@ -71,6 +84,7 @@ export default function TutorContentManagementPage() {
   }), [outline]);
 
   function openEditor(next: Editor) {
+    if (!canWrite) return;
     setUploadFile(undefined);
     setEditor(next);
   }
@@ -99,6 +113,7 @@ export default function TutorContentManagementPage() {
   }, [editor, form]);
 
   async function saveEditor() {
+    if (!canWrite) return;
     if (!editor) return;
     const values = await form.validateFields().catch(() => undefined);
     if (!values) return;
@@ -179,6 +194,7 @@ export default function TutorContentManagementPage() {
   }
 
   async function toggleVisibility(kind: "chapter" | "lesson" | "material", id: string, published: boolean) {
+    if (!canWrite) return;
     if (busy) return;
     const status: ContentVisibility = published ? "PUBLISHED" : "HIDDEN";
     setBusy(`visibility:${id}`);
@@ -211,6 +227,7 @@ export default function TutorContentManagementPage() {
   }
 
   async function remove(kind: "chapter" | "lesson" | "material", id: string) {
+    if (!canWrite) return;
     if (busy) return;
     setBusy(`delete:${id}`);
     try {
@@ -228,6 +245,7 @@ export default function TutorContentManagementPage() {
   }
 
   async function moveChapter(index: number, offset: -1 | 1) {
+    if (!canWrite) return;
     if (!outline || busy) return;
     const nextIndex = index + offset;
     if (nextIndex < 0 || nextIndex >= outline.chapters.length) return;
@@ -240,6 +258,7 @@ export default function TutorContentManagementPage() {
   }
 
   async function moveLesson(chapter: TutorChapter, index: number, offset: -1 | 1) {
+    if (!canWrite) return;
     if (busy) return;
     const nextIndex = index + offset;
     if (nextIndex < 0 || nextIndex >= chapter.lessons.length) return;
@@ -254,6 +273,7 @@ export default function TutorContentManagementPage() {
   // The API has no material order endpoint, so a swap is two independent PATCHes. If only one
   // of them lands, the positions on screen are no longer the stored ones: re-read the outline.
   async function moveMaterial(lesson: TutorLesson, index: number, offset: -1 | 1) {
+    if (!canWrite) return;
     if (busy) return;
     const nextIndex = index + offset;
     if (nextIndex < 0 || nextIndex >= lesson.materials.length) return;
@@ -307,7 +327,8 @@ export default function TutorContentManagementPage() {
   }
 
   const archived = classDetails?.status === "ARCHIVED";
-  const writeLocked = Boolean(busy) || archived;
+  const canWrite = !loading && !error && !permissionDenied && classDetails?.status === "ACTIVE";
+  const writeLocked = Boolean(busy) || !canWrite;
 
   return (
     <TutorWorkspaceLayout currentPage="Content Management">
@@ -317,7 +338,7 @@ export default function TutorContentManagementPage() {
           <div><Typography.Title level={2}>Content Management</Typography.Title><Typography.Paragraph type="secondary">{archived ? "Read-only curriculum view for this archived class." : "Organize chapters, lessons and materials for your classes."}</Typography.Paragraph></div>
           {!permissionDenied && !archived && <Button type="primary" icon={<PlusOutlined />} disabled={writeLocked} onClick={() => openEditor({ kind: "chapter" })}>Add Chapter</Button>}
         </div>
-        {error && !permissionDenied && <Alert type="error" showIcon title="Could not load class content" description={error} />}
+        {error && !permissionDenied && <Alert type="error" showIcon title="Could not load class content" description={error} action={<Button onClick={refresh}>Retry</Button>} />}
         {loading ? <div className="tutor-page__loading"><Spin /></div> : permissionDenied ? (
           <Alert
             type="warning"
@@ -400,7 +421,7 @@ export default function TutorContentManagementPage() {
                             </div>
                           </div>
                         ))}
-                        {!archived && (
+                        {canWrite && (
                           <div className="tutor-lesson-actions">
                             <Link to={`/tutor/classes/${classId}/content/quiz/new?lessonId=${lesson.lesson_id}`}>
                               <Button size="small" icon={<PlusOutlined />} disabled={writeLocked}>Add Quiz</Button>
@@ -422,7 +443,7 @@ export default function TutorContentManagementPage() {
 
         <Modal
           title={editor?.item ? `Edit ${editor.kind === "chapter" ? "Chapter" : editor.kind === "lesson" ? "Lesson" : "Material"}` : editor?.kind === "chapter" ? "Add Chapter" : editor?.kind === "lesson" ? "Add Lesson" : "Add Material"}
-          open={Boolean(editor)} onCancel={() => setEditor(undefined)} onOk={saveEditor}
+          open={Boolean(editor) && canWrite} onCancel={() => setEditor(undefined)} onOk={saveEditor}
           confirmLoading={saving} okText={editor?.item ? "Save Changes" : editor?.kind === "chapter" ? "Add Chapter" : editor?.kind === "lesson" ? "Add Lesson" : "Add Material"}
           className="tutor-content-modal" destroyOnHidden
         >

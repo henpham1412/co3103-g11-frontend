@@ -116,7 +116,9 @@ function renderPage() {
 }
 
 async function openMaterialModal(name: string | RegExp) {
-  fireEvent.click(await screen.findByRole('button', { name }))
+  const button = await screen.findByRole('button', { name })
+  await waitFor(() => expect(button).toBeEnabled())
+  fireEvent.click(button)
   return screen.findByRole('dialog')
 }
 
@@ -485,3 +487,17 @@ describe('FE-5 tutor content management', { timeout: 30_000 }, () => {
     await waitFor(() => expect(contentApi.getTutorOutline.mock.calls.length).toBeGreaterThan(outlineCallsBefore))
   })
 })
+
+it("locks the header action until the current class status is verified", async () => {
+  let finish: (details: typeof classDetails) => void = () => {};
+  classApi.getClassDetails.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  renderPage();
+  const add = screen.getByRole("button", { name: /Add Chapter/ });
+  expect(add).toBeDisabled();
+  fireEvent.click(add);
+  expect(contentApi.createChapter).not.toHaveBeenCalled();
+  finish({ ...classDetails, status: "ARCHIVED" });
+  expect(await screen.findByText("This class is archived and read-only")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Add Chapter/ })).not.toBeInTheDocument();
+  expect(contentApi.createChapter).not.toHaveBeenCalled();
+});

@@ -66,6 +66,7 @@ function renderPage() {
             path="/classes/:classId/lessons/:lessonId/activities/:activityId"
             element={
               <AssignmentActivityPage
+                classStatus="ACTIVE"
                 activityTitle="Assignment: Use Cases"
                 activityDescription="Implement the queue and stack use cases."
               />

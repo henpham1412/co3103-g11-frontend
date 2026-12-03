@@ -15,7 +15,10 @@ const api = vi.hoisted(() => ({
   updateTutorQuizSettings: vi.fn(),
 }));
 
+const classApi = vi.hoisted(() => ({ getClassDetails: vi.fn() }));
+
 vi.mock("../api/tutorQuizApi", () => api);
+vi.mock("../../classes/api/classApi", () => classApi);
 vi.mock("@/hooks/useAuth", () => ({
   useAuth: () => ({
     state: { status: "authenticated", user: { fullName: "Dr. Alex Morgan", role: "TUTOR" } },
@@ -72,6 +75,7 @@ function renderEdit() {
 describe("TutorQuizPage", () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    classApi.getClassDetails.mockResolvedValue({ class_id: "c-1", status: "ACTIVE" });
     api.updateTutorQuizSettings.mockResolvedValue(undefined);
     api.updateTutorQuizActivity.mockResolvedValue(undefined);
     api.createTutorQuestion.mockResolvedValue({});
@@ -96,7 +100,9 @@ describe("TutorQuizPage", () => {
 
     // Publish valid quiz on Settings tab without changing deadline
     fireEvent.click(screen.getByRole("tab", { name: "Settings" }));
-    fireEvent.click(screen.getByRole("switch"));
+    const publish = screen.getByRole("switch");
+    await waitFor(() => expect(publish).toBeEnabled());
+    fireEvent.click(publish);
     fireEvent.click(screen.getByRole("button", { name: "Save Settings" }));
 
     await waitFor(() => {

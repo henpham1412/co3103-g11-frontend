@@ -8,7 +8,8 @@ import dayjs, { type Dayjs } from "dayjs";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { normalizeApiError } from "@/api/apiError";
 import TutorWorkspaceLayout from "../../../components/layout/TutorWorkspaceLayout";
-import { getClassDetails } from "../../classes/api/classApi";
+import { useClassLifecycle } from "../../classes/hooks/useClassLifecycle";
+import ClassLifecycleNotice from "../../classes/components/ClassLifecycleNotice";
 import {
   createTutorAssignment,
   getTutorActivity,
@@ -36,32 +37,23 @@ type SettingsForm = {
 
 export default function TutorAssignmentPage() {
   const { classId = "", activityId = "" } = useParams();
+  return <TutorAssignmentPageView key={JSON.stringify([classId, activityId])} classId={classId} activityId={activityId} />;
+}
+
+function TutorAssignmentPageView({ classId, activityId }: { classId: string; activityId: string }) {
   const [params] = useSearchParams();
   const lessonId = params.get("lessonId") ?? "";
   const navigate = useNavigate();
   const { message } = App.useApp();
 
   const [assignment, setAssignment] = useState<TutorAssignmentDetails>();
-  const [classStatus, setClassStatus] = useState<"ACTIVE" | "ARCHIVED">("ACTIVE");
+  const lifecycle = useClassLifecycle(classId);
   const [loading, setLoading] = useState(Boolean(activityId));
   const [error, setError] = useState<string>();
   const [saving, setSaving] = useState(false);
   const [uploadFile, setUploadFile] = useState<File>();
   const [uploadingAttachment, setUploadingAttachment] = useState(false);
   const [form] = Form.useForm<SettingsForm>();
-
-  useEffect(() => {
-    if (!classId) return;
-    const controller = new AbortController();
-    getClassDetails(classId, controller.signal)
-      .then((details) => {
-        if (!controller.signal.aborted && (details.status === "ARCHIVED" || details.status === "ACTIVE")) {
-          setClassStatus(details.status);
-        }
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [classId]);
 
   useEffect(() => {
     if (!activityId) return;
@@ -102,6 +94,7 @@ export default function TutorAssignmentPage() {
   }, [activityId, form]);
 
   async function save(values: SettingsForm) {
+    if (!lifecycle.canWrite) return;
     setSaving(true);
     try {
       if (values.opening_time && values.opening_time.valueOf() >= values.deadline.valueOf()) {
@@ -160,6 +153,7 @@ export default function TutorAssignmentPage() {
   }
 
   async function handleUploadAttachment() {
+    if (!lifecycle.canWrite) return;
     if (!assignment || !uploadFile) return;
     const selectedName = uploadFile.name;
     setUploadingAttachment(true);
@@ -188,7 +182,7 @@ export default function TutorAssignmentPage() {
   }
 
   const isNew = !activityId;
-  const archived = classStatus === "ARCHIVED";
+  const { archived, canWrite } = lifecycle;
   return (
     <TutorWorkspaceLayout currentPage="Assignment Editor">
       <main className="tutor-page" style={{ maxWidth: 1120, margin: "0 auto", padding: 32 }}>
@@ -199,6 +193,7 @@ export default function TutorAssignmentPage() {
           {isNew ? "Create Assignment" : "Assignment Editor"}
         </Typography.Title>
 
+        <ClassLifecycleNotice {...lifecycle} />
         {archived && (
           <Alert
             type="warning"
@@ -225,7 +220,7 @@ export default function TutorAssignmentPage() {
                     onFinish={save}
                     saving={saving}
                     isNew={isNew}
-                    archived={archived}
+                    archived={!canWrite}
                   />
                 ),
               },
@@ -239,7 +234,7 @@ export default function TutorAssignmentPage() {
                           attachments={assignment?.attachments ?? []}
                           uploadFile={uploadFile}
                           uploading={uploadingAttachment}
-                          archived={archived}
+                          archived={!canWrite}
                           onFileSelect={setUploadFile}
                           onUpload={() => void handleUploadAttachment()}
                         />

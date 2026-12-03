@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Alert, Spin } from "antd";
 import { useParams } from "react-router-dom";
 import { normalizeApiError } from "@/api/apiError";
-import { getClassDetails, getClassOutline } from "../api/classApi";
+import { getClassOutline } from "../api/classApi";
+import { useClassLifecycle } from "../hooks/useClassLifecycle";
+import ClassLifecycleNotice from "../components/ClassLifecycleNotice";
 import type { ClassOutlineActivity } from "../types";
 import QuizActivityPage from "./QuizActivityPage";
 import AssignmentActivityPage from "./AssignmentActivityPage";
@@ -30,7 +32,7 @@ function ClassActivityView({
   activityId: string;
 }) {
   const [activity, setActivity] = useState<ClassOutlineActivity>();
-  const [classStatus, setClassStatus] = useState<"ACTIVE" | "ARCHIVED">("ACTIVE");
+  const lifecycle = useClassLifecycle(classId);
   const [error, setError] = useState<string>();
 
   useEffect(() => {
@@ -38,15 +40,9 @@ function ClassActivityView({
       return;
     }
     const controller = new AbortController();
-    Promise.all([
-      getClassOutline(classId, controller.signal),
-      getClassDetails(classId, controller.signal).catch(() => undefined),
-    ])
-      .then(([outline, details]) => {
+    getClassOutline(classId, controller.signal)
+      .then((outline) => {
         if (controller.signal.aborted) return;
-        if (details?.status === "ARCHIVED" || details?.status === "ACTIVE") {
-          setClassStatus(details.status);
-        }
         if (outline.class_id !== classId) {
           setError("This activity is not available in the lesson.");
           return;
@@ -81,7 +77,9 @@ function ClassActivityView({
       <QuizActivityPage
         activityTitle={activity.title}
         activityDescription={activity.description}
-        classStatus={classStatus}
+        classStatus={lifecycle.data}
+        writeEnabled={lifecycle.canWrite}
+        lifecycleNotice={<ClassLifecycleNotice {...lifecycle} />}
       />
     );
   }
@@ -90,7 +88,9 @@ function ClassActivityView({
       <AssignmentActivityPage
         activityTitle={activity.title}
         activityDescription={activity.description}
-        classStatus={classStatus}
+        classStatus={lifecycle.data}
+        writeEnabled={lifecycle.canWrite}
+        lifecycleNotice={<ClassLifecycleNotice {...lifecycle} />}
       />
     );
   }

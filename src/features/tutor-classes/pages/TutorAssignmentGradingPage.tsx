@@ -19,7 +19,8 @@ import {
 } from "../api/tutorAssignmentApi";
 import { triggerBlobDownload } from "../../classes/api/assignmentApi";
 import type { AssignmentSubmission } from "../../classes/api/assignmentApi";
-import { getClassDetails } from "../../classes/api/classApi";
+import { useClassLifecycle } from "../../classes/hooks/useClassLifecycle";
+import ClassLifecycleNotice from "../../classes/components/ClassLifecycleNotice";
 
 const PAGE_SIZE = 20;
 
@@ -27,11 +28,15 @@ type GradeForm = { score: number; feedback?: string };
 
 export default function TutorAssignmentGradingPage() {
   const { classId = "", activityId = "" } = useParams();
+  return <TutorAssignmentGradingPageView key={JSON.stringify([classId, activityId])} classId={classId} activityId={activityId} />;
+}
+
+function TutorAssignmentGradingPageView({ classId, activityId }: { classId: string; activityId: string }) {
   const { message } = App.useApp();
 
   const assignmentIdRef = useRef<{ activityId: string; assignmentId: string } | undefined>(undefined);
   const [submissions, setSubmissions] = useState<SubmissionListItem[]>([]);
-  const [classStatus, setClassStatus] = useState<"ACTIVE" | "ARCHIVED">("ACTIVE");
+  const lifecycle = useClassLifecycle(classId);
   const [page, setPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [loadingList, setLoadingList] = useState(true);
@@ -44,19 +49,6 @@ export default function TutorAssignmentGradingPage() {
   const [saving, setSaving] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [form] = Form.useForm<GradeForm>();
-
-  useEffect(() => {
-    if (!classId) return;
-    const controller = new AbortController();
-    getClassDetails(classId, controller.signal)
-      .then((details) => {
-        if (!controller.signal.aborted && (details.status === "ARCHIVED" || details.status === "ACTIVE")) {
-          setClassStatus(details.status);
-        }
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [classId]);
 
   const loadList = useCallback(async (targetPage: number, signal?: AbortSignal) => {
     setLoadingList(true);
@@ -113,6 +105,7 @@ export default function TutorAssignmentGradingPage() {
   }, [selectedId, form, message]);
 
   async function handleGrade(values: GradeForm) {
+    if (!lifecycle.canWrite) return;
     if (!detail) return;
     setSaving(true);
     try {
@@ -162,7 +155,7 @@ export default function TutorAssignmentGradingPage() {
     }
   }
 
-  const archived = classStatus === "ARCHIVED";
+  const { archived, canWrite } = lifecycle;
 
   return (
     <TutorWorkspaceLayout currentPage="Grading & Feedback">
@@ -175,6 +168,7 @@ export default function TutorAssignmentGradingPage() {
           Review submissions, assign scores, and provide feedback.
         </Typography.Paragraph>
 
+        <ClassLifecycleNotice {...lifecycle} />
         {archived && (
           <Alert
             type="warning"
@@ -335,7 +329,7 @@ export default function TutorAssignmentGradingPage() {
                   />
                 )}
 
-                <Form form={form} layout="vertical" disabled={archived} onFinish={handleGrade}>
+                <Form form={form} layout="vertical" disabled={!canWrite} onFinish={handleGrade}>
                   <Form.Item
                     name="score"
                     label="Score (0–100)"
@@ -354,7 +348,7 @@ export default function TutorAssignmentGradingPage() {
                     />
                   </Form.Item>
 
-                  <Button type="primary" htmlType="submit" loading={saving} disabled={archived}>
+                  <Button type="primary" htmlType="submit" loading={saving} disabled={!canWrite}>
                     Save grade
                   </Button>
                 </Form>

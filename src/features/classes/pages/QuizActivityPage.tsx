@@ -27,12 +27,16 @@ interface QuizActivityPageProps {
   activityTitle?: string;
   activityDescription?: string | null;
   classStatus?: "ACTIVE" | "ARCHIVED";
+  writeEnabled?: boolean;
+  lifecycleNotice?: React.ReactNode;
 }
 
 export default function QuizActivityPage({
   activityTitle,
   activityDescription,
   classStatus,
+  writeEnabled,
+  lifecycleNotice,
 }: QuizActivityPageProps) {
   const { classId = "", activityId = "" } = useParams();
   const auth = useContext(AuthContext);
@@ -81,7 +85,7 @@ export default function QuizActivityPage({
   }, [loadOverview]);
 
   async function beginOrResumeAttempt() {
-    if (!overview) return;
+    if (!overview || !canWrite || !overview.can_start_or_resume) return;
     setError(undefined);
     setStarting(true);
     try {
@@ -126,12 +130,14 @@ export default function QuizActivityPage({
   const effectiveTitle = overview?.title || activityTitle || "Quiz";
   const effectiveDescription = overview?.description ?? activityDescription ?? null;
   const effectiveArchived = overview?.class_status === "ARCHIVED" || classStatus === "ARCHIVED";
+  const canWrite = !effectiveArchived && (writeEnabled ?? (overview?.class_id === classId && overview.class_status === "ACTIVE"));
   const pageTitle = view === "workspace" ? "Quiz workspace" : "Quiz overview";
 
   return (
     <StudentWorkspaceLayout currentPage={`Class Catalog > Class Detail > ${pageTitle}`}>
       <main style={{ maxWidth: 1120, margin: "0 auto", padding: 32 }}>
         <Link to={`/classes/${classId}`}><ArrowLeftOutlined /> Back to class</Link>
+        {lifecycleNotice}
         {loading ? (
           <div role="status" style={{ padding: 48, textAlign: "center" }}>
             <Spin /> <span>Loading quiz…</span>
@@ -144,6 +150,7 @@ export default function QuizActivityPage({
           <QuizWorkspace
             title={effectiveTitle}
             attempt={attempt}
+            canWrite={canWrite}
             onAttemptChange={setAttempt}
             onSubmit={(submitted) => void refreshAfterSubmit(submitted)}
           />
@@ -153,6 +160,7 @@ export default function QuizActivityPage({
             title={effectiveTitle}
             description={effectiveDescription}
             archived={effectiveArchived}
+            canWrite={canWrite}
             error={error}
             lastResult={lastResult}
             starting={starting}
@@ -175,6 +183,7 @@ function QuizOverview({
   title,
   description,
   archived,
+  canWrite,
   error,
   lastResult,
   starting,
@@ -185,6 +194,7 @@ function QuizOverview({
   title: string;
   description: string | null;
   archived: boolean;
+  canWrite: boolean;
   error?: { status: number; text: string };
   lastResult?: QuizSubmitResult;
   starting: boolean;
@@ -201,7 +211,7 @@ function QuizOverview({
   const isArchived = archived || overview.eligibility_state === "CLASS_ARCHIVED";
   const isUnavailable = overview.eligibility_state === "UNAVAILABLE";
 
-  const actionDisabled = isArchived || !overview.can_start_or_resume;
+  const actionDisabled = !canWrite || isArchived || !overview.can_start_or_resume;
   const actionLabel = isResume ? "Resume attempt" : "Attempt quiz";
 
   return (
@@ -383,11 +393,13 @@ function QuizOverview({
 function QuizWorkspace({
   title,
   attempt,
+  canWrite,
   onAttemptChange,
   onSubmit,
 }: {
   title: string;
   attempt: QuizAttempt;
+  canWrite: boolean;
   onAttemptChange: (attempt: QuizAttempt) => void;
   onSubmit: (result: QuizSubmitResult) => void;
 }) {
@@ -461,7 +473,7 @@ function QuizWorkspace({
   }, [expired, attempt.attempt_id, message]);
 
   async function choose(questionItem: QuizQuestion, selected: string[]) {
-    if (expired) return;
+    if (!canWrite || expired) return;
     const previous = attempt;
     setSaveState("saving");
     onAttemptChange({
@@ -482,7 +494,7 @@ function QuizWorkspace({
   }
 
   async function submit() {
-    if (expired || submitting) return;
+    if (!canWrite || expired || submitting) return;
     setSubmitting(true);
     try {
       onSubmit(await submitQuizAttempt(attempt.attempt_id));
@@ -514,14 +526,14 @@ function QuizWorkspace({
         <Typography.Paragraph>{question.content}</Typography.Paragraph>
         {question.question_type === "MCQ_MULTIPLE" ? (
           <Checkbox.Group
-            disabled={expired}
+            disabled={!canWrite || expired}
             value={selected}
             onChange={(values) => void choose(question, values.map(String))}
             options={question.options.map((option) => ({ label: option.content, value: option.option_id }))}
           />
         ) : (
           <Radio.Group
-            disabled={expired}
+            disabled={!canWrite || expired}
             value={selected[0]}
             onChange={(event) => void choose(question, [event.target.value])}
             options={question.options.map((option) => ({ label: option.content, value: option.option_id }))}
@@ -546,11 +558,11 @@ function QuizWorkspace({
         {active < attempt.questions.length - 1 ? (
           <Button disabled={expired} type="primary" onClick={() => setActive((value) => value + 1)}>Next</Button>
         ) : (
-          <Button disabled={expired} type="primary" onClick={() => setConfirmOpen(true)}>Finish attempt…</Button>
+          <Button disabled={!canWrite || expired} type="primary" onClick={() => setConfirmOpen(true)}>Finish attempt…</Button>
         )}
       </div>
       <Modal
-        open={confirmOpen && !expired}
+        open={confirmOpen && canWrite && !expired}
         title="Submit attempt?"
         onCancel={() => setConfirmOpen(false)}
         onOk={() => {

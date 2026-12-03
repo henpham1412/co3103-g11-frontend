@@ -5,7 +5,8 @@ import dayjs, { type Dayjs } from "dayjs";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { normalizeApiError } from "@/api/apiError";
 import TutorWorkspaceLayout from "../../../components/layout/TutorWorkspaceLayout";
-import { getClassDetails } from "../../classes/api/classApi";
+import { useClassLifecycle } from "../../classes/hooks/useClassLifecycle";
+import ClassLifecycleNotice from "../../classes/components/ClassLifecycleNotice";
 import type { TutorOption, TutorQuestion, TutorQuizDetails } from "../quiz-types";
 import { formatAttemptDuration } from "../quizDuration";
 import { validateTutorQuestion } from "../quizValidation";
@@ -28,6 +29,10 @@ function LockBanner({ quiz, archived, onHide }: { quiz?: TutorQuizDetails; archi
 
 export default function TutorQuizPage() {
   const { classId = "", activityId = "" } = useParams();
+  return <TutorQuizPageView key={JSON.stringify([classId, activityId])} classId={classId} activityId={activityId} />;
+}
+
+function TutorQuizPageView({ classId, activityId }: { classId: string; activityId: string }) {
   const [params] = useSearchParams();
   const lessonId = params.get("lessonId") ?? "";
   return (
@@ -45,7 +50,7 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
   const { message } = App.useApp();
   const [quiz, setQuiz] = useState<TutorQuizDetails>();
   const [attempts, setAttempts] = useState<Awaited<ReturnType<typeof getTutorAttempts>>>([]);
-  const [classStatus, setClassStatus] = useState<"ACTIVE" | "ARCHIVED">("ACTIVE");
+  const lifecycle = useClassLifecycle(classId);
   const [loadedActivityId, setLoadedActivityId] = useState<string>("");
   const [error, setError] = useState<string>();
   const [question, setQuestion] = useState<TutorQuestion>();
@@ -55,19 +60,6 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
   const [lockCheckFailed, setLockCheckFailed] = useState(false);
   const [form] = Form.useForm<SettingsForm>();
   const loading = Boolean(activityId) && loadedActivityId !== activityId;
-
-  useEffect(() => {
-    if (!classId) return;
-    const controller = new AbortController();
-    getClassDetails(classId, controller.signal)
-      .then((details) => {
-        if (!controller.signal.aborted && (details.status === "ARCHIVED" || details.status === "ACTIVE")) {
-          setClassStatus(details.status);
-        }
-      })
-      .catch(() => undefined);
-    return () => controller.abort();
-  }, [classId]);
 
   useEffect(() => {
     if (!activityId) return;
@@ -138,6 +130,7 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
   }
 
   async function save(values: SettingsForm) {
+    if (!lifecycle.canWrite) return;
     setSaving(true);
     try {
       if (values.opening_time && values.opening_time.valueOf() >= values.deadline.valueOf()) throw new Error("Opening time must be earlier than the deadline.");
@@ -205,6 +198,7 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
   }
 
   async function saveQuestion(values: Omit<TutorQuestion, "question_id">) {
+    if (!lifecycle.canWrite) return;
     if (!quiz) return;
     setSaving(true);
     try {
@@ -250,6 +244,7 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
   }
 
   async function removeQuestion(questionId: string) {
+    if (!lifecycle.canWrite) return;
     if (!quiz) return;
     try {
       if (quiz.attempts_exist) {
@@ -283,6 +278,7 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
   }
 
   async function hideQuiz() {
+    if (!lifecycle.canWrite) return;
     if (!quiz) return;
     try {
       await updateTutorQuizActivity(quiz.activity_id, { status: "HIDDEN" });
@@ -299,12 +295,13 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
     ? Math.max(...quiz.questions.map((item) => item.order_index)) + 1
     : 0;
   const isNew = !activityId;
-  const archived = classStatus === "ARCHIVED";
+  const { archived, canWrite } = lifecycle;
   return (
     <TutorWorkspaceLayout currentPage="Quiz Editor">
       <main className="tutor-page" style={{ maxWidth: 1120, margin: "0 auto", padding: 32 }}>
         <Link to={`/tutor/classes/${classId}/content`}><ArrowLeftOutlined /> Back to Content Management</Link>
         <Typography.Title level={2}>{isNew ? "Create Quiz" : "Quiz Editor"}</Typography.Title>
+        <ClassLifecycleNotice {...lifecycle} />
         {archived && (
           <Alert
             type="warning"
@@ -324,7 +321,7 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
               label: "Settings",
               children: (
                 <>
-                  <LockBanner quiz={quiz} archived={archived} onHide={() => void hideQuiz()} />
+                  <LockBanner quiz={quiz} archived={!canWrite} onHide={() => void hideQuiz()} />
                   {lockMessage && (
                     <Alert
                       type="warning"
@@ -334,7 +331,7 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
                       style={{ marginBottom: 16 }}
                     />
                   )}
-                  <SettingsFormView form={form} onFinish={save} saving={saving} isNew={isNew} archived={archived} />
+                  <SettingsFormView form={form} onFinish={save} saving={saving} isNew={isNew} archived={!canWrite} />
                 </>
               ),
             },
@@ -343,10 +340,10 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
               label: `Questions (${quiz?.questions.length ?? 0})`,
               children: (
                 <>
-                  <LockBanner quiz={quiz} archived={archived} onHide={() => void hideQuiz()} />
+                  <LockBanner quiz={quiz} archived={!canWrite} onHide={() => void hideQuiz()} />
                   <QuestionEditor
                     quiz={quiz}
-                    archived={archived}
+                    archived={!canWrite}
                     onAdd={() => {
                       setQuestionModalSeq((seq) => seq + 1);
                       setQuestion({
@@ -371,8 +368,8 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
             ...(!isNew ? [{ key: "attempts", label: "Attempts", children: <AttemptsPanel attempts={attempts} onLoad={loadAttempts} /> }] : []),
           ]} />
         )}
-        <Modal open={Boolean(question && quiz && !archived)} title={question?.question_id ? "Edit Question" : "Add Question"} footer={null} destroyOnHidden onCancel={() => setQuestion(undefined)}>
-          {question && quiz && !archived && <QuestionForm key={`${question.question_id || "new"}:${questionModalSeq}`} initial={question} attemptsExist={Boolean(quiz.attempts_exist)} onFinish={saveQuestion} saving={saving} />}
+        <Modal open={Boolean(question && quiz && canWrite)} title={question?.question_id ? "Edit Question" : "Add Question"} footer={null} destroyOnHidden onCancel={() => setQuestion(undefined)}>
+          {question && quiz && canWrite && <QuestionForm key={`${question.question_id || "new"}:${questionModalSeq}`} initial={question} attemptsExist={Boolean(quiz.attempts_exist)} onFinish={saveQuestion} saving={saving} />}
         </Modal>
       </main>
     </TutorWorkspaceLayout>

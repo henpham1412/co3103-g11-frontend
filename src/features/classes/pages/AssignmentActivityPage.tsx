@@ -25,12 +25,16 @@ interface Props {
   activityTitle: string;
   activityDescription?: string | null;
   classStatus?: "ACTIVE" | "ARCHIVED";
+  writeEnabled?: boolean;
+  lifecycleNotice?: React.ReactNode;
 }
 
 export default function AssignmentActivityPage({
   activityTitle,
   activityDescription,
-  classStatus = "ACTIVE",
+  classStatus,
+  writeEnabled = classStatus === "ACTIVE",
+  lifecycleNotice,
 }: Props) {
   const { classId = "", activityId = "" } = useParams();
   const { message } = App.useApp();
@@ -74,7 +78,7 @@ export default function AssignmentActivityPage({
   }, [load]);
 
   async function handleSubmit() {
-    if (!config || !selectedFile || classStatus === "ARCHIVED") return;
+    if (!config || !selectedFile || !writeEnabled || classStatus === "ARCHIVED") return;
     setSubmitting(true);
     try {
       const result = await submitAssignmentFile(config.assignment_id, selectedFile);
@@ -140,7 +144,7 @@ export default function AssignmentActivityPage({
   const notOpenYet = opening ? opening.getTime() > now : false;
   const pastDeadline = deadline.getTime() <= now;
   const canSubmit =
-    !archived &&
+    writeEnabled && !archived &&
     !notOpenYet &&
     submission?.status !== "GRADED" &&
     (!pastDeadline || config.allow_late);
@@ -161,6 +165,7 @@ export default function AssignmentActivityPage({
           </Typography.Text>
         )}
 
+        {lifecycleNotice}
         {archived && (
           <Alert
             type="warning"
