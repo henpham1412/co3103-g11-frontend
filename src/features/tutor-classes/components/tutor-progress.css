@@ -1,0 +1,32 @@
+.tutor-progress-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.tutor-progress-list__member {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(90px, 180px) auto;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 12px 16px;
+  border: 1px solid var(--g11-line, #dce3ed);
+  border-radius: 10px;
+  background: #f7f9fd;
+  overflow-wrap: anywhere;
+}
+
+.tutor-progress-list__member button { grid-column: -2; }
+.tutor-progress-list__member button[aria-pressed="true"] {
+  color: #19397e;
+  background: #edf2ff;
+  border-color: #9bb0e9;
+}
+
+@media (max-width: 760px) {
+  .tutor-progress-list__member { grid-template-columns: minmax(0, 1fr) auto; }
+  .tutor-progress-list__member .ant-progress { grid-row: 2; grid-column: 1 / -1; }
+  .tutor-progress-list__member button { grid-row: 1; min-height: 44px; }
+}

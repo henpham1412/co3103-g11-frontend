@@ -460,7 +460,7 @@ it('refreshes the FE-8 progress tab after a real parent removal/reload cycle', a
     class_member_id: activeMember.class_member_id, student_id: activeMember.student_id, student_name: 'Selected learner',
     completed_lessons: 0, eligible_lessons: 2, progress_percentage: 0, status: 'IN_PROGRESS',
   }] }))
-  tutorApi.getTutorMemberProgress.mockResolvedValue(memberProgress(activeMember.class_member_id))
+  tutorApi.getTutorMemberProgress.mockResolvedValue({ ...memberProgress(activeMember.class_member_id), student_id: activeMember.student_id })
   tutorApi.removeTutorMember.mockImplementation(async () => { removed = true; rosterFor([], [pendingMember]) })
   renderPage()
   await screen.findByText('Programming Foundations')

@@ -10,12 +10,22 @@ import type {
   TutorClass,
   TutorClassPage,
   TutorMemberPage,
+  TutorProgressMember,
   TutorProgressResponse,
   TutorMemberProgressResponse,
 } from "../types";
 
-export async function getTutorClassProgress(classId: string, signal?: AbortSignal) {
-  return (await lmsClient.get<TutorProgressResponse>(`/tutor/classes/${classId}/progress`, { signal })).data;
+type TutorProgressWire = Omit<TutorProgressResponse, "members"> & {
+  members: (Omit<TutorProgressMember, "student_name"> & { full_name?: string | null })[];
+};
+
+export async function getTutorClassProgress(classId: string, signal?: AbortSignal): Promise<TutorProgressResponse> {
+  const { data } = await lmsClient.get<TutorProgressWire>(`/tutor/classes/${classId}/progress`, { signal });
+  if (data.class_id !== classId) throw new Error("The LMS returned progress for another class.");
+  return {
+    class_id: data.class_id,
+    members: data.members.map(({ full_name, ...member }) => ({ ...member, student_name: full_name?.trim() || null })),
+  };
 }
 export async function getTutorMemberProgress(classId: string, memberId: string, signal?: AbortSignal) {
   return (await lmsClient.get<TutorMemberProgressResponse>(`/tutor/classes/${classId}/members/${memberId}/progress`, { signal })).data;

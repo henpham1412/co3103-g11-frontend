@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { server } from "@/test/server";
-import { memberProgress, tutorProgress } from "@/test/fixtures/progress";
+import { memberProgress, tutorProgressWire } from "@/test/fixtures/progress";
 import { preciseMasteryScore, rawTutorMastery } from "@/test/fixtures/tutorMastery";
 import { authSession } from "@/test/fixtures/auth";
 import { installAuthInterceptors } from "@/api/authInterceptors";
@@ -21,7 +21,7 @@ function defer() { let finish!: () => void; const promise = new Promise<void>(re
 beforeEach(() => {
   seen.length = 0; server.events.on("request:start", record);
   server.use(
-    http.get(`${base}/:classId/progress`, ({ params }) => HttpResponse.json(tutorProgress(String(params.classId)))),
+    http.get(`${base}/:classId/progress`, ({ params }) => HttpResponse.json(tutorProgressWire(String(params.classId)))),
     http.get(`${base}/:classId/members/:memberId/progress`, ({ params }) => HttpResponse.json(memberProgress(String(params.memberId), String(params.classId)))),
     http.get(`${base}/:classId/members/:memberId/mastery`, ({ params }) => json(rawTutorMastery(String(params.classId), String(params.memberId)))),
   );
@@ -31,7 +31,7 @@ afterEach(() => { uninstall?.(); uninstall = undefined; server.events.removeList
 it("loads only the selected member and preserves completion, outcomes and LMS-7 mastery", async () => {
   render(<TutorProgressPanel classId="class-123" revision={0} />);
   await screen.findByRole("button", { name: /Learner a/ });
-  expect(seen.some(path => path.endsWith("/mastery"))).toBe(false);
+  expect(seen).toEqual(["/api/v1/tutor/classes/class-123/progress"]);
   await select(); await screen.findByText(`${preciseMasteryScore}% · DEVELOPING`);
   expect(within(mastery()).getByText("0% · WEAK")).toBeInTheDocument();
   expect(within(mastery()).getByText("85.5% · SUFFICIENT")).toBeInTheDocument();
@@ -93,16 +93,16 @@ it.each([403, 404])("invalidates details and refreshes the active list after mas
   render(<TutorProgressPanel classId="class-123" revision={0} />); await select();
   await screen.findByText(`${preciseMasteryScore}% · DEVELOPING`);
   let listReads = 0;
-  server.use(http.get(`${base}/class-123/progress`, () => { listReads++; return HttpResponse.json(tutorProgress()); }),
+  server.use(http.get(`${base}/class-123/progress`, () => { listReads++; return HttpResponse.json(tutorProgressWire()); }),
     http.get(endpoint, () => HttpResponse.json({ code: "CLASS_OR_MEMBER_NOT_FOUND", message: "Member is no longer accessible", details: [] }, { status })));
   // Reselecting the member obtains a fresh response instead of retaining the old snapshot.
   fireEvent.click(screen.getByRole("button", { name: /Learner b/ }));
-  await screen.findByText("Student b");
+  await screen.findByRole("heading", { name: "Learner b" });
   fireEvent.click(screen.getByRole("button", { name: /Learner a/ }));
   expect(screen.queryByText(`${preciseMasteryScore}% · DEVELOPING`)).not.toBeInTheDocument();
   expect(await screen.findByText("Student mastery is unavailable")).toBeInTheDocument();
   await waitFor(() => expect(listReads).toBe(1));
-  expect(screen.queryByText("Student a")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Learner a" })).not.toBeInTheDocument();
   expect(screen.queryByText("Known zero: WEAK")).not.toBeInTheDocument();
   expect(screen.queryByRole("region", { name: "Topic mastery" })).not.toBeInTheDocument();
   expect(seen.filter(path => path.endsWith("/members/a/mastery"))).toHaveLength(2);
@@ -115,7 +115,7 @@ it("clears old mastery immediately on member change before the new request compl
   await select("b");
   expect(screen.queryByText(`${preciseMasteryScore}% · DEVELOPING`)).not.toBeInTheDocument();
   await screen.findByText("Loading topic mastery…");
-  expect(screen.getByText("Student b")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Learner b" })).toBeInTheDocument();
   await act(async () => pending.finish());
   expect(await screen.findByText("Member B topic:")).toBeInTheDocument();
 });
@@ -132,13 +132,13 @@ it("invalidates mastery on Class change and waits for a new active-member select
 
 it("removes mastery on parent reload and does not request a removed member", async () => {
   const ui = render(<TutorProgressPanel classId="class-123" revision={0} />); await select(); await screen.findByText(`${preciseMasteryScore}% · DEVELOPING`);
-  const roster = tutorProgress(); roster.members = roster.members.filter(member => member.class_member_id !== "a");
+  const roster = tutorProgressWire(); roster.members = roster.members.filter(member => member.class_member_id !== "a");
   server.use(http.get(`${base}/class-123/progress`, () => HttpResponse.json(roster)));
   ui.rerender(<TutorProgressPanel classId="class-123" revision={1} />);
   expect(screen.queryByText(`${preciseMasteryScore}% · DEVELOPING`)).not.toBeInTheDocument();
   await screen.findByRole("button", { name: /Learner b/ });
   expect(screen.queryByRole("button", { name: /Learner a/ })).not.toBeInTheDocument();
-  expect(screen.queryByText("Student a")).not.toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Learner a" })).not.toBeInTheDocument();
   expect(seen.filter(path => path.endsWith("/mastery"))).toHaveLength(1);
 });
 
@@ -162,7 +162,7 @@ it("ignores an out-of-order result after switching selected members", async () =
   await select("b"); await screen.findByText("Current topic B:");
   await act(async () => pending.finish());
   expect(screen.queryByText("Stale topic A:")).not.toBeInTheDocument();
-  expect(screen.getByText("Student b")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Learner b" })).toBeInTheDocument();
 });
 
 it("does not invalidate the current selection for a late rejected request from another member", async () => {
@@ -171,7 +171,7 @@ it("does not invalidate the current selection for a late rejected request from a
   render(<TutorProgressPanel classId="class-123" revision={0} />); await select(); await screen.findByText("Loading topic mastery…");
   await select("b"); await screen.findByText(`${preciseMasteryScore}% · DEVELOPING`);
   await act(async () => pending.finish());
-  expect(screen.getByText("Student b")).toBeInTheDocument();
+  expect(screen.getByRole("heading", { name: "Learner b" })).toBeInTheDocument();
   expect(screen.queryByText("Student mastery is unavailable")).not.toBeInTheDocument();
 });
 
