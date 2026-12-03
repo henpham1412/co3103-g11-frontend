@@ -257,6 +257,10 @@
     overflow-wrap: anywhere;
   }
 
+  .student-workspace__breadcrumb > span {
+    flex: none;
+  }
+
   .student-workspace__account {
     gap: 4px;
     padding: 0 4px 0 10px;
