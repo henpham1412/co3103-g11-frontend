@@ -56,7 +56,7 @@ describe('AdminReportsPage', () => {
       expect(await screen.findByText('No graded scores')).toBeInTheDocument()
       // Zero average quiz/assessment scores render as 0.00 (not null/N/A)
       expect(screen.getAllByText('0.00').length).toBeGreaterThanOrEqual(2)
-      expect(screen.getAllByText('0.00%')).toHaveLength(2)
+      expect(screen.getAllByText('0.00%').length).toBeGreaterThanOrEqual(2)
       expect(requestedUrls.every(url => new URL(url).search === '')).toBe(true)
     } finally { view.close() }
   })

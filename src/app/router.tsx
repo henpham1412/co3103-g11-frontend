@@ -8,7 +8,6 @@ import AdminRoute from "@/features/admin/AdminRoute";
 import AdminWorkspaceLayout from "@/features/admin/AdminWorkspaceLayout";
 import AdminUsersPage from "@/features/admin/pages/AdminUsersPage";
 import AdminContentReportsPage from "@/features/admin/pages/AdminContentReportsPage";
-import AdminReportsPage from "@/features/admin/pages/AdminReportsPage";
 import AdminAuditLogsPage from "@/features/admin/pages/AdminAuditLogsPage";
 
 import ClassActivityPage from "../features/classes/pages/ClassActivityPage";
@@ -16,7 +15,6 @@ import AssessmentHistoryPage from "../features/classes/pages/AssessmentHistoryPa
 import ClassCatalogPage from "../features/classes/pages/ClassCatalogPage";
 import ClassDetailPage from "../features/classes/pages/ClassDetailPage";
 import ClassProgressPage from "../features/classes/pages/ClassProgressPage";
-import StudentDashboardPage from "../features/classes/pages/StudentDashboardPage";
 import StudentLessonPage from "../features/classes/pages/StudentLessonPage";
 import StudentRoute from "../features/classes/StudentRoute";
 import DiscussionBoardPage from "../features/discussions/pages/DiscussionBoardPage";
@@ -29,7 +27,6 @@ import TutorContentManagementPage from "../features/tutor-classes/pages/TutorCon
 import TutorQuizPage from "../features/tutor-classes/pages/TutorQuizPage";
 import TutorAssignmentPage from "../features/tutor-classes/pages/TutorAssignmentPage";
 import TutorAssignmentGradingPage from "../features/tutor-classes/pages/TutorAssignmentGradingPage";
-import TutorDashboardPage from "../features/tutor-classes/pages/TutorDashboardPage";
 import TutorRoute from "../features/tutor-classes/TutorRoute";
 import App from "./App";
 import NotFoundPage from "./NotFoundPage";
@@ -81,7 +78,7 @@ export const router = createBrowserRouter([
                 { index: true, element: <Navigate to="/admin/users" replace /> },
                 { path: 'users', element: <AdminUsersPage /> },
                 { path: 'content-reports', element: <AdminContentReportsPage /> },
-                { path: 'reports', element: <AdminReportsPage /> },
+                { path: 'reports', lazy: async () => ({ Component: (await import("@/features/admin/pages/AdminReportsPage")).default }) },
                 { path: 'audit-logs', element: <AdminAuditLogsPage /> },
               ],
             }],
@@ -97,7 +94,7 @@ export const router = createBrowserRouter([
           {
             element: <StudentRoute />,
             children: [
-              { path: "/dashboard", element: <StudentDashboardPage /> },
+              { path: "/dashboard", lazy: async () => ({ Component: (await import("../features/classes/pages/StudentDashboardPage")).default }) },
               { path: "/classes", element: <ClassCatalogPage /> },
               { path: "/classes/:classId", element: <ClassDetailPage /> },
               { path: "/classes/:classId/progress", element: <ClassProgressPage /> },
@@ -120,7 +117,7 @@ export const router = createBrowserRouter([
             element: <TutorRoute />,
             children: [
               { path: "/tutor", element: <Navigate to="/tutor/dashboard" replace /> },
-              { path: "/tutor/dashboard", element: <TutorDashboardPage /> },
+              { path: "/tutor/dashboard", lazy: async () => ({ Component: (await import("../features/tutor-classes/pages/TutorDashboardPage")).default }) },
               { path: "/tutor/classes", element: <TutorClassManagementPage /> },
               { path: "/tutor/classes/:classId", element: <TutorClassDetailPage /> },
               { path: "/tutor/classes/:classId/content", element: <TutorContentManagementPage /> },

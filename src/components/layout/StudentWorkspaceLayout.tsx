@@ -1,3 +1,4 @@
+import brand from "@/assets/brand/g11-mark.svg";
 import type { ReactNode } from "react";
 import { RightOutlined } from "@ant-design/icons";
 import { Avatar, Button } from "antd";
@@ -29,7 +30,7 @@ export default function StudentWorkspaceLayout({ children, currentPage }: Studen
     <div className="student-workspace">
       <aside className="student-workspace__sidebar">
         <Link to="/" className="student-workspace__brand" style={{ textDecoration: "none", color: "inherit" }}>
-          <span className="student-workspace__brand-icon"><WorkspaceIcon name="book-open" size={20} /></span>
+          <span className="student-workspace__brand-icon"><img src={brand} width={36} height={36} alt="" /></span>
           <span>G11 LMS</span>
         </Link>
         <TypographyLabel>STUDENT</TypographyLabel>

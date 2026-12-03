@@ -182,3 +182,27 @@ export async function uploadClassThumbnail(classId: string, file: File): Promise
   );
   return response.data.thumbnail_url;
 }
+
+interface TutorDashboardSummary {
+  active_classes: number;
+  archived_classes: number;
+  active_enrollments: number;
+  pending_requests: number;
+  assignments_awaiting_grading: number;
+  completed_memberships: number;
+  eligible_active_memberships: number;
+}
+
+export async function getTutorDashboardSummary(signal?: AbortSignal): Promise<TutorDashboardSummary> {
+  const response = await lmsClient.get<TutorDashboardSummary>("/tutor/dashboard/summary", { signal });
+  const data = response.data;
+  if (!data || ![
+    data.active_classes, data.archived_classes, data.active_enrollments, data.pending_requests,
+    data.assignments_awaiting_grading, data.completed_memberships, data.eligible_active_memberships,
+  ].every(count => Number.isSafeInteger(count) && count >= 0) ||
+    data.completed_memberships > data.eligible_active_memberships ||
+    data.eligible_active_memberships > data.active_enrollments) {
+    throw new Error("The LMS returned invalid dashboard totals.");
+  }
+  return data;
+}

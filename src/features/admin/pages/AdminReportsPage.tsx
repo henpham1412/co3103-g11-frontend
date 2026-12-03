@@ -1,3 +1,5 @@
+import { chartColors } from "@/components/polish/chartPalette";
+import { MetricChart } from '@/components/polish/DashboardVisuals'
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Button, Input, Spin, Tag, Typography } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
@@ -136,7 +138,7 @@ export default function AdminReportsPage() {
 
   return (
     <section className="tutor-page">
-      <div className="admin-page__header">
+      <div className="admin-page__header admin-report-intro">
         <div>
           <h1>Operational Reports</h1>
           <p>Current-state LMS operational snapshots across enrollment, completion, and assessments. Filter optionally by a single Class UUID.</p>
@@ -214,6 +216,19 @@ export default function AdminReportsPage() {
               {enrollmentReport.message && (
                 <Alert type="info" showIcon title={enrollmentReport.message} style={{ marginBottom: 12 }} />
               )}
+              <div className="report-chart-layout" key={enrollmentKey}>
+                <MetricChart kind="ring" title="Membership distribution" subtitle="Memberships"
+                  data={[
+                    { label: "Active", value: enrollmentReport.data.active_members, color: chartColors[0] },
+                    { label: "Pending", value: enrollmentReport.data.pending_requests, color: chartColors[1] },
+                    { label: "Inactive", value: enrollmentReport.data.inactive_members, color: chartColors[2] },
+                    { label: "Rejected", value: enrollmentReport.data.rejected_requests, color: chartColors[3] },
+                  ]} />
+                <MetricChart kind="bars" title="Class lifecycle" data={[
+                  { label: "Active classes", value: enrollmentReport.data.active_classes, color: chartColors[0] },
+                  { label: "Archived classes", value: enrollmentReport.data.archived_classes, color: chartColors[2] },
+                ]} />
+              </div>
               <div className="admin-metrics-grid">
                 <MetricCard label="Active Members" value={enrollmentReport.data.active_members} />
                 <MetricCard label="Pending Requests" value={enrollmentReport.data.pending_requests} />
@@ -263,6 +278,17 @@ export default function AdminReportsPage() {
                   style={{ marginBottom: 12 }}
                 />
               )}
+              {completionReport.data.eligible_lessons > 0 && <div className="report-chart-layout" key={completionKey}>
+                <MetricChart kind="ring" title="Membership completion" subtitle="Active memberships"
+                  center={formatAdminDecimal(completionReport.data.completion_rate, "%")} data={[
+                    { label: "Completed", value: completionReport.data.completed_memberships, color: chartColors[1] },
+                    { label: "In progress", value: completionReport.data.in_progress_memberships, color: chartColors[0] },
+                  ]} />
+                <MetricChart kind="bars" title="Completion percentages" suffix="%" data={[
+                  { label: "Completion rate", value: completionReport.data.completion_rate, color: chartColors[1] },
+                  { label: "Average progress", value: completionReport.data.average_progress_percentage, color: chartColors[2] },
+                ]} />
+              </div>}
               <div className="admin-metrics-grid">
                 <MetricCard label="Active Members" value={completionReport.data.active_members} />
                 <MetricCard label="Eligible Lessons" value={completionReport.data.eligible_lessons} />
@@ -302,6 +328,22 @@ export default function AdminReportsPage() {
               {assessmentReport.message && (
                 <Alert type="info" showIcon title={assessmentReport.message} style={{ marginBottom: 12 }} />
               )}
+              <div className="report-chart-layout" key={assessmentKey}>
+                <MetricChart kind="bars" title="Quiz attempt status" data={[
+                  { label: "In progress", value: assessmentReport.data.in_progress_quiz_attempts, color: chartColors[0] },
+                  { label: "Submitted and ungraded", value: assessmentReport.data.submitted_quiz_attempts, color: chartColors[3] },
+                  { label: "Graded attempts", value: assessmentReport.data.graded_quiz_attempts, color: chartColors[1] },
+                ]} />
+                <MetricChart kind="bars" title="Assignment submission status" data={[
+                  { label: "Ungraded", value: assessmentReport.data.ungraded_assignment_submissions, color: chartColors[3] },
+                  { label: "Graded", value: assessmentReport.data.graded_assignment_submissions, color: chartColors[1] },
+                ]} />
+                <MetricChart kind="bars" title="Average scores" suffix="%" data={[
+                  { label: "Quiz attempts", value: assessmentReport.data.average_quiz_attempt_score, color: chartColors[0] },
+                  { label: "Assignment submissions", value: assessmentReport.data.average_assignment_submission_score, color: chartColors[2] },
+                  { label: "All graded records", value: assessmentReport.data.average_assessment_score, color: chartColors[1] },
+                ]} />
+              </div>
               <div className="admin-metrics-grid">
                 <MetricCard label="Total Quiz Attempts" value={assessmentReport.data.total_quiz_attempts} />
                 <MetricCard label="In-Progress Quizzes" value={assessmentReport.data.in_progress_quiz_attempts} />

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 580 430" fill="none">
+<defs><linearGradient id="g" x1="54" y1="335" x2="505" y2="85" gradientUnits="userSpaceOnUse"><stop stop-color="#7261ef"/><stop offset="1" stop-color="#5bc7e5"/></linearGradient>
+<linearGradient id="s" x1="113" y1="139" x2="458" y2="338" gradientUnits="userSpaceOnUse"><stop stop-color="#eaf0ff"/><stop offset="1" stop-color="#9faeff"/></linearGradient></defs>
+<path d="M74 315c34-9 69-13 103-13h237c44 0 77 9 99 25l-98 34H169L74 334v-19Z" fill="#10184b" opacity=".6"/>
+<ellipse cx="284" cy="200" rx="206" ry="139" stroke="#bccaff" stroke-opacity=".25" stroke-dasharray="4 10" transform="rotate(-13 284 200)"/>
+<path d="M130 142c0-17 14-31 31-31h266c17 0 31 14 31 31v157H130V142Z" fill="url(#g)"/>
+<rect x="144" y="127" width="300" height="171" rx="19" fill="#202e72" stroke="#a8baff" stroke-width="2"/>
+<path d="M105 300h377v15c-22 20-54 25-94 25H199c-40 0-71-7-94-25v-15Z" fill="url(#s)"/>
+<path d="M160 152h266v119H160z" fill="#141e5d"/>
+<rect x="174" y="167" width="72" height="88" rx="8" fill="#384995"/>
+<path d="M185 182h38m-38 14h27m-27 13h39m-39 14h27" stroke="#bfcbff" stroke-width="4" stroke-linecap="round"/>
+<rect x="258" y="167" width="151" height="32" rx="8" fill="#8498ff"/><rect x="258" y="211" width="151" height="44" rx="8" fill="#293c83"/>
+<path d="m272 242 20-12 16 5 24-14 20 10 31-12" stroke="#86eed4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="247" y="305" width="95" height="7" rx="3" fill="#6e82d2"/>
+<g transform="rotate(12 462 104)"><rect x="431" y="75" width="79" height="58" rx="12" fill="#9aeedc"/><path d="M446 112l11-12 9 5 19-16" stroke="#215c88" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g transform="rotate(-14 110 222)"><rect x="71" y="193" width="72" height="57" rx="12" fill="#e9e9ff"/><path d="M91 212c6 0 11 3 15 7 4-4 9-7 15-7v17c-5 0-10 2-15 6-5-4-10-6-15-6v-17Z" stroke="#4a63d4" stroke-width="3" stroke-linejoin="round"/></g>
+<path d="m263 57 5 13 13 5-13 5-5 13-5-13-13-5 13-5 5-13ZM501 220l4 10 10 4-10 4-4 10-4-10-10-4 10-4 4-10Z" fill="#a2f4dc"/>
+<circle cx="103" cy="126" r="6" fill="#afbcff"/><circle cx="498" cy="292" r="8" fill="#98aafa"/></svg>
