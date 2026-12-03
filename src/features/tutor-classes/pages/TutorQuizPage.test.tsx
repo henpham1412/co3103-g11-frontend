@@ -164,9 +164,13 @@ describe("TutorQuizPage", () => {
     const addBtn = await screen.findByRole("button", { name: /add question/i });
     expect(addBtn).toBeDisabled();
 
-    fireEvent.click(screen.getAllByRole("button", { name: /hide quiz/i })[0]);
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Hide quiz" }));
     await waitFor(() => {
       expect(api.updateTutorQuizActivity).toHaveBeenCalledWith("act-1", { status: "HIDDEN" });
+      expect(screen.queryByRole("button", { name: "Hide quiz" })).not.toBeInTheDocument();
+      expect(api.deleteTutorQuestion).not.toHaveBeenCalled();
     });
   });
 

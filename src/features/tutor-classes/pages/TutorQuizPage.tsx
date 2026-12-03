@@ -14,19 +14,6 @@ import { createTutorQuestion, createTutorQuiz, deleteTutorQuestion, getTutorAtte
 
 type SettingsForm = { title: string; description?: string; sequence_order: number; status: "PUBLISHED" | "HIDDEN"; time_limit_minutes: number; attempts_allowed: number; grading_method: "HIGHEST" | "AVERAGE" | "LAST"; opening_time?: Dayjs; deadline: Dayjs; required_score?: number };
 
-function LockBanner({ quiz, archived, onHide }: { quiz?: TutorQuizDetails; archived: boolean; onHide: () => void }) {
-  return quiz?.attempts_exist ? (
-    <Alert
-      type="warning"
-      showIcon
-      title="This quiz is locked for restricted edits because students have attempted it."
-      description="Adding or deleting questions, changing question types, and removing existing options are blocked. Hide the quiz instead."
-      action={!archived ? <Button size="small" onClick={onHide}>Hide quiz</Button> : undefined}
-      style={{ marginBottom: 16 }}
-    />
-  ) : null;
-}
-
 export default function TutorQuizPage() {
   const { classId = "", activityId = "" } = useParams();
   return <TutorQuizPageView key={JSON.stringify([classId, activityId])} classId={classId} activityId={activityId} />;
@@ -244,16 +231,10 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
   }
 
   async function removeQuestion(questionId: string) {
-    if (!lifecycle.canWrite) return;
-    if (!quiz) return;
+    if (!lifecycle.canWrite || !quiz || quiz.attempts_exist) return;
     try {
-      if (quiz.attempts_exist) {
-        await updateTutorQuizActivity(quiz.activity_id, { status: "HIDDEN" });
-        message.info("Students have attempted this quiz, so it was hidden instead of deleting the question.");
-      } else {
-        await deleteTutorQuestion(questionId);
-        message.success("Question removed.");
-      }
+      await deleteTutorQuestion(questionId);
+      message.success("Question removed.");
       await reloadQuiz(quiz.activity_id, Boolean(quiz.attempts_exist));
     } catch (cause) {
       const failure = normalizeApiError(cause);
@@ -315,22 +296,23 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
         {loading ? <div role="status"><Spin /> Loading quiz…</div> : lockCheckFailed ? (
           <Alert type="warning" showIcon title="Quiz editing is locked" description={error} />
         ) : !isNew && !quiz ? null : (
+          <>
+          {quiz?.attempts_exist && <Alert
+            type="warning"
+            showIcon
+            title="This quiz is locked for restricted edits because students have attempted it."
+            description="You can edit permitted question fields. Adding or deleting questions, changing types, and removing existing options are disabled after the first attempt."
+            action={canWrite && quiz.status === "PUBLISHED" ?
+              <Button size="small" onClick={() => void hideQuiz()}>Hide quiz</Button> : undefined}
+            style={{ marginBottom: 16 }}
+          />}
+          {lockMessage && <Alert type="warning" showIcon title={lockMessage} style={{ marginBottom: 16 }} />}
           <Tabs items={[
             {
               key: "settings",
               label: "Settings",
               children: (
                 <>
-                  <LockBanner quiz={quiz} archived={!canWrite} onHide={() => void hideQuiz()} />
-                  {lockMessage && (
-                    <Alert
-                      type="warning"
-                      showIcon
-                      title={lockMessage}
-                      action={!archived ? <Button size="small" onClick={() => void hideQuiz()}>Hide quiz</Button> : undefined}
-                      style={{ marginBottom: 16 }}
-                    />
-                  )}
                   <SettingsFormView form={form} onFinish={save} saving={saving} isNew={isNew} archived={!canWrite} />
                 </>
               ),
@@ -340,7 +322,6 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
               label: `Questions (${quiz?.questions.length ?? 0})`,
               children: (
                 <>
-                  <LockBanner quiz={quiz} archived={!canWrite} onHide={() => void hideQuiz()} />
                   <QuestionEditor
                     quiz={quiz}
                     archived={!canWrite}
@@ -367,6 +348,7 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
             }] : []),
             ...(!isNew ? [{ key: "attempts", label: "Attempts", children: <AttemptsPanel attempts={attempts} onLoad={loadAttempts} /> }] : []),
           ]} />
+          </>
         )}
         <Modal open={Boolean(question && quiz && canWrite)} title={question?.question_id ? "Edit Question" : "Add Question"} footer={null} destroyOnHidden onCancel={() => setQuestion(undefined)}>
           {question && quiz && canWrite && <QuestionForm key={`${question.question_id || "new"}:${questionModalSeq}`} initial={question} attemptsExist={Boolean(quiz.attempts_exist)} onFinish={saveQuestion} saving={saving} />}
@@ -404,10 +386,12 @@ function QuestionEditor({ quiz, archived, onAdd, onEdit, onDelete }: { quiz?: Tu
             <Typography.Paragraph>{item.content}</Typography.Paragraph>
             {!archived && (
               <>
-                <Button icon={<EditOutlined />} onClick={() => onEdit(item)}>Edit</Button>{" "}
-                <Popconfirm title={quiz.attempts_exist ? "Hide quiz instead of deleting?" : "Delete question?"} onConfirm={() => onDelete(item.question_id)}>
-                  <Button danger icon={<DeleteOutlined />}>{quiz.attempts_exist ? "Hide quiz" : "Delete"}</Button>
-                </Popconfirm>
+                <Button icon={<EditOutlined aria-hidden="true" />} onClick={() => onEdit(item)}>Edit</Button>{" "}
+                {!quiz.attempts_exist && (
+                  <Popconfirm title="Delete question?" onConfirm={() => onDelete(item.question_id)}>
+                    <Button danger icon={<DeleteOutlined aria-hidden="true" />}>Delete</Button>
+                  </Popconfirm>
+                )}
               </>
             )}
           </Card.Grid>
@@ -484,15 +468,17 @@ function AttemptsPanel({ attempts, onLoad }: { attempts: Awaited<ReturnType<type
         rowKey="attempt_id"
         dataSource={attempts}
         pagination={false}
+        scroll={{ x: 1120 }}
         columns={[
           {
             title: "Student",
             dataIndex: "student_name",
+            width: 235,
             render: (value: string | null | undefined, item) => (
               <div>
                 <div>{value || item.student_id || "Student"}</div>
                 {item.student_email && (
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, overflowWrap: "anywhere" }}>
                     {item.student_email}
                   </Typography.Text>
                 )}
@@ -507,6 +493,7 @@ function AttemptsPanel({ attempts, onLoad }: { attempts: Awaited<ReturnType<type
           {
             title: "Final grade",
             dataIndex: "final_score",
+            width: 115,
             render: (value: number | null | undefined, item) =>
               value == null ? (
                 "—"
@@ -514,7 +501,7 @@ function AttemptsPanel({ attempts, onLoad }: { attempts: Awaited<ReturnType<type
                 <span>
                   {value}%
                   {item.grading_method ? (
-                    <Typography.Text type="secondary" style={{ marginLeft: 4, fontSize: 12 }}>
+                    <Typography.Text type="secondary" style={{ display: "block", fontSize: 12, whiteSpace: "nowrap" }}>
                       ({item.grading_method})
                     </Typography.Text>
                   ) : null}
@@ -524,6 +511,7 @@ function AttemptsPanel({ attempts, onLoad }: { attempts: Awaited<ReturnType<type
           {
             title: "Pass (Final)",
             dataIndex: "passed",
+            width: 110,
             render: (value: boolean | null | undefined) =>
               value == null ? (
                 "—"
