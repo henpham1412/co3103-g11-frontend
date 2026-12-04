@@ -65,3 +65,46 @@
     height: 44px;
   }
 }
+
+.tutor-class-grid > * {
+  min-width: 0;
+}
+
+.tutor-class-detail-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.tutor-quiz-editor {
+  max-width: 1120px;
+  padding: 32px;
+}
+
+@media (max-width: 680px) {
+  .tutor-class-detail-heading {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .tutor-quiz-editor {
+    padding: 0;
+  }
+
+  .tutor-quiz-editor__attempt-lock.ant-alert {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .tutor-quiz-editor__attempt-lock .tutor-quiz-editor__lock-icon,
+  .tutor-quiz-editor__attempt-lock .tutor-quiz-editor__lock-actions {
+    margin-inline: 0;
+  }
+
+  .tutor-quiz-editor__lock-actions {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

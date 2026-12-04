@@ -1,16 +1,17 @@
 import { Alert, Button, Space, Spin } from 'antd'
-import { Link, useInRouterContext } from 'react-router-dom'
+import { Link, useHref, useInRouterContext, useLinkClickHandler } from 'react-router-dom'
 import { useLmsAccess } from '@/features/auth/context/LmsAccessContext'
+
+function WorkspacePrimaryLink({ to, children }: { to: string; children: string }) {
+  const href = useHref(to)
+  const onClick = useLinkClickHandler<HTMLElement>(to)
+  return <Button type="primary" href={href} onClick={onClick}>{children}</Button>
+}
 
 function SafeLink({ to, children, primary = false }: { to: string; children: string; primary?: boolean }) {
   const inRouter = useInRouterContext()
-  const button = primary ? <Button type="primary">{children}</Button> : <Button>{children}</Button>
-  if (!inRouter) {
-    return <a href={to}>{children}</a>
-  }
-  return primary
-    ? <Link to={to}>{button}</Link>
-    : <Link to={to}>{children}</Link>
+  if (!inRouter) return <a href={to}>{children}</a>
+  return primary ? <WorkspacePrimaryLink to={to}>{children}</WorkspacePrimaryLink> : <Link to={to}>{children}</Link>
 }
 
 export default function LmsWorkspaceEntry() {

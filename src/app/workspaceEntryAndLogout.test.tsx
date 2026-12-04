@@ -103,7 +103,9 @@ describe('Workstream A — Role-aware LMS entry, Student Dashboard, and logout h
     try {
       const openStudent = await screen.findByRole('link', { name: 'Open Student Workspace' }, uiReady)
       expect(openStudent).toHaveAttribute('href', '/dashboard')
-      await user.click(openStudent)
+      expect(within(openStudent).queryByRole('button')).not.toBeInTheDocument()
+      openStudent.focus()
+      await user.keyboard('{Enter}')
 
       expect(await screen.findByRole('heading', { name: 'My learning' }, uiReady)).toBeInTheDocument()
       expect(await screen.findByRole('link', { name: 'Java Fundamentals' }, uiReady)).toBeInTheDocument()

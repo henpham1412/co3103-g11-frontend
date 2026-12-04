@@ -200,7 +200,7 @@ export default function TutorClassDetailPage() {
           />
         ) : details ? <>
           <section className="tutor-panel">
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 20, alignItems: "flex-start" }}>
+            <div className="tutor-class-detail-heading">
               <div><Typography.Text type="secondary">{details.class_code}</Typography.Text> <Tag color={details.status === "ACTIVE" ? "green" : "default"}>{details.status}</Tag><Typography.Title level={2}>{details.title}</Typography.Title><Typography.Paragraph type="secondary">{details.description || "No class description."}</Typography.Paragraph></div>
               <Button onClick={openEdit}>Edit Class Settings</Button>
             </div>

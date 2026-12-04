@@ -279,7 +279,7 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
   const { archived, canWrite } = lifecycle;
   return (
     <TutorWorkspaceLayout currentPage="Quiz Editor">
-      <main className="tutor-page" style={{ maxWidth: 1120, margin: "0 auto", padding: 32 }}>
+      <main className="tutor-page tutor-quiz-editor">
         <Link to={`/tutor/classes/${classId}/content`}><ArrowLeftOutlined /> Back to Content Management</Link>
         <Typography.Title level={2}>{isNew ? "Create Quiz" : "Quiz Editor"}</Typography.Title>
         <ClassLifecycleNotice {...lifecycle} />
@@ -298,6 +298,8 @@ function TutorQuizEditor({ classId, activityId, lessonId }: { classId: string; a
         ) : !isNew && !quiz ? null : (
           <>
           {quiz?.attempts_exist && <Alert
+            className="tutor-quiz-editor__attempt-lock"
+            classNames={{ icon: "tutor-quiz-editor__lock-icon", actions: "tutor-quiz-editor__lock-actions" }}
             type="warning"
             showIcon
             title="This quiz is locked for restricted edits because students have attempted it."
