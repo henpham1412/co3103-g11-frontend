@@ -377,7 +377,7 @@ describe('FE-4 tutor class detail', () => {
     const edit = await screen.findByRole('button', { name: 'Edit Class Settings' })
     fireEvent.click(edit)
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Unsaved class name' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(tutorApi.updateTutorClass).not.toHaveBeenCalled()
     fireEvent.click(edit)
