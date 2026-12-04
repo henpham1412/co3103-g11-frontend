@@ -39,3 +39,21 @@ it('distinguishes loading, empty and retriable errors', async () => {
   finish({ ...classProgress(), chapters: [] });
   expect(await screen.findByText('No eligible lessons')).toBeInTheDocument();
 })
+
+it('shows an empty progress state without 0% bar or Continue learning when a class has zero eligible lessons (F14)', async () => {
+  api.getClassProgress.mockResolvedValue({
+    ...classProgress(),
+    eligible_lessons: 0,
+    completed_lessons: 0,
+    progress_percentage: 0,
+    chapters: [],
+    resume_target: { target_type: 'CLASS_OUTLINE', target_id: 'class-123', reason: 'NO_ELIGIBLE_LESSONS' },
+  });
+  api.getResumeTarget.mockResolvedValue({ target_type: 'CLASS_OUTLINE', target_id: 'class-123', reason: 'NO_ELIGIBLE_LESSONS' });
+
+  render(view());
+  expect(await screen.findByText(/No published lessons are available in this class yet/i)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'View class outline' })).toHaveAttribute('href', '/classes/class-123');
+  expect(screen.queryByRole('button', { name: 'Continue learning' })).not.toBeInTheDocument();
+  expect(screen.queryByText('0 of 0 lessons complete')).not.toBeInTheDocument();
+})

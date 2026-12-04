@@ -51,17 +51,31 @@ export default function ClassProgressPanel({ classId }: { classId: string }) {
   if (loading) return <div className="progress-loading" role="status"><Spin /> Loading progress…</div>;
   if (error) return <Alert type="error" showIcon title="Could not load learning progress" description={error} action={<Button onClick={refresh}>Try again</Button>} />;
   if (!progress) return <Empty description="No progress is available." />;
+  const hasEligibleLessons = progress.eligible_lessons > 0;
   return <section className="class-progress">
     {currentAction?.error && <Alert type="warning" title="Progress action unavailable" description={currentAction.error} action={<Button onClick={refresh}>Refresh learning progress</Button>} />}
     <Card className="class-progress__summary">
       <Typography.Title level={4}>Learning progress</Typography.Title>
-      <Typography.Text>{progress.completed_lessons} of {progress.eligible_lessons} lessons complete</Typography.Text>
-      <Tag>{progress.status === "COMPLETED" ? "Completed" : "In progress"}</Tag>
-      <Progress percent={progress.progress_percentage} />
-      <Button type="primary" onClick={() => void resume()} loading={currentAction?.busy}>Continue learning</Button>
-      {progress.resume_target.target_type === "CLASS_OUTLINE" && <Typography.Text>No unfinished learning target remains. Review the class outline.</Typography.Text>}
+      {!hasEligibleLessons ? (
+        <>
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 12 }}>
+            No published lessons are available in this class yet. Progress will appear once lessons are published.
+          </Typography.Paragraph>
+          <Link to={`/classes/${classId}`}>
+            <Button>View class outline</Button>
+          </Link>
+        </>
+      ) : (
+        <>
+          <Typography.Text>{progress.completed_lessons} of {progress.eligible_lessons} lessons complete</Typography.Text>
+          <Tag>{progress.status === "COMPLETED" ? "Completed" : "In progress"}</Tag>
+          <Progress percent={progress.progress_percentage} />
+          <Button type="primary" onClick={() => void resume()} loading={currentAction?.busy}>Continue learning</Button>
+          {progress.resume_target.target_type === "CLASS_OUTLINE" && <Typography.Text>No unfinished learning target remains. Review the class outline.</Typography.Text>}
+        </>
+      )}
     </Card>
-    {progress.resume_target.target_type === "CLASS_OUTLINE" && !currentAction?.resumeFailed && <RecommendedActivityCard
+    {hasEligibleLessons && progress.resume_target.target_type === "CLASS_OUTLINE" && !currentAction?.resumeFailed && <RecommendedActivityCard
       classId={classId} progress={progress} busy={currentAction?.busy} onOpen={activity => void resume(activity)} onRefresh={refresh} />}
     {progress.chapters.length === 0 ? <Empty description="No eligible lessons" /> : <Collapse items={progress.chapters.map(chapter => ({
       key: chapter.chapter_id, label: `${chapter.title} (${chapter.completed_lessons}/${chapter.eligible_lessons})`,

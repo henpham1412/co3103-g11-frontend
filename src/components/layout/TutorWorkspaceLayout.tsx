@@ -1,3 +1,4 @@
+import brand from "@/assets/brand/g11-mark.svg";
 import type { ReactNode } from "react";
 import { Avatar, Button } from "antd";
 import { Link, useLocation } from "react-router-dom";
@@ -19,7 +20,7 @@ export default function TutorWorkspaceLayout({ children, currentPage }: { childr
   ];
   return <div className="tutor-workspace">
     <aside className="tutor-workspace__sidebar">
-      <div className="tutor-workspace__brand"><span><WorkspaceIcon name="book-open" size={20} /></span>G11 LMS</div>
+      <Link to="/" className="tutor-workspace__brand"><span><img src={brand} width={36} height={36} alt="" /></span>G11 LMS</Link>
       <div className="tutor-workspace__section">TUTOR</div>
       <nav aria-label="Tutor navigation">{items.map((item) => <Link key={item.path} to={item.path} className={`tutor-workspace__nav-item${pathname.startsWith(item.path) ? " is-active" : ""}`}>{item.icon}<span>{item.label}</span></Link>)}</nav>
       <div className="tutor-workspace__footer"><strong>Private tutoring workspace</strong><span>Self-hosted learning management</span></div>
@@ -27,7 +28,7 @@ export default function TutorWorkspaceLayout({ children, currentPage }: { childr
     <section className="tutor-workspace__main">
       <header className="tutor-workspace__topbar">
         <div><span>Tutor Workspace</span><b>›</b><strong>{currentPage}</strong></div>
-        <div className="tutor-workspace__account"><Avatar size={30}>{initials}</Avatar><span>{displayName}</span><Button type="text" size="small" onClick={() => void logout("signed-out")}>Sign out</Button></div>
+        <div className="tutor-workspace__account"><Avatar size={30}>{initials}</Avatar><span>{displayName}</span><Link to="/profile">Account Profile</Link><Button type="text" size="small" onClick={() => void logout("signed-out")}>Sign out</Button></div>
       </header>
       <div className="tutor-workspace__content">{children}</div>
     </section>

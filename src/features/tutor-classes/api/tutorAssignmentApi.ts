@@ -39,6 +39,7 @@ export interface SubmissionListItem {
   class_member_id: string;
   student_id: string;
   student_name?: string | null;
+  student_email?: string | null;
   file_name: string;
   submitted_at: string;
   is_late: boolean;

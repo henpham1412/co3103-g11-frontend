@@ -28,13 +28,15 @@ it.each([
   ['/admin/reports', AdminReportsPage],
   ['/admin/audit-logs', AdminAuditLogsPage],
 ] as const)(
-  'registers %s under authentication, the Admin guard, and the workspace layout', (path, component) => {
+  'registers %s under authentication, the Admin guard, and the workspace layout', async (path, component) => {
     const matches = matchRoutes(router.routes, path)!
     const types = matches.map(({ route }) => isValidElement(route.element) ? route.element.type : null)
     expect(types.filter(type => type === ProtectedRoute)).toHaveLength(1)
     expect(types.filter(type => type === AdminRoute)).toHaveLength(1)
     expect(types).toContain(AdminWorkspaceLayout)
-    expect(types.at(-1)).toBe(component)
+    const route = matches.at(-1)!.route
+    const rendered = typeof route.lazy === 'function' ? (await route.lazy()).Component : types.at(-1)
+    expect(rendered).toBe(component)
     if (path === '/admin') expect(matches.at(-1)?.route.element).toMatchObject({ props: { to: '/admin/users', replace: true } })
   },
 )

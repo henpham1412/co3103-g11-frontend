@@ -157,21 +157,131 @@
   min-width: 0;
 }
 
+/* The same navigation landmark is used on both sides of the breakpoint. */
+.student-workspace__menu-toggle {
+  display: none;
+}
+
+.student-workspace__content:focus-visible {
+  outline: 3px solid #325fd2;
+  outline-offset: -3px;
+}
+
 @media (max-width: 760px) {
   .student-workspace {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
   }
 
   .student-workspace__sidebar {
+    position: static;
+    height: auto;
+    padding: 10px 16px;
+    border-right: 0;
+    border-bottom: 1px solid var(--g11-line, #e1e7f0);
+  }
+
+  .student-workspace__sidebar-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .student-workspace__brand {
+    padding: 0;
+    margin: 0;
+    font-size: 18px;
+  }
+
+  .student-workspace__brand-icon {
+    flex: none;
+  }
+
+  .student-workspace__menu-toggle {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    gap: 8px;
+    padding: 0 14px;
+    border: 1px solid #cdd9ef;
+    border-radius: 10px;
+    background: #fff;
+    color: #19397e;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color var(--g11-motion-fast, 150ms);
+  }
+
+  .student-workspace__menu-toggle:hover,
+  .student-workspace__menu-toggle[aria-expanded="true"] {
+    background: #edf2ff;
+  }
+
+  .student-workspace__section-label,
+  .student-workspace__footer,
+  .student-workspace__navigation[data-mobile-open="false"] {
     display: none;
+  }
+
+  .student-workspace__navigation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 10px;
+  }
+
+  .student-workspace__nav-item {
+    gap: 9px;
+    padding: 8px 10px;
+    overflow-wrap: anywhere;
+  }
+
+  .student-workspace__nav-item > svg {
+    flex: none;
   }
 
   .student-workspace__topbar {
-    height: 64px;
-    padding: 0 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    height: auto;
+    min-height: 60px;
+    gap: 8px;
+    padding: 6px 16px;
   }
 
-  .student-workspace__account span {
+  .student-workspace__breadcrumb {
+    gap: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .student-workspace__breadcrumb > span {
+    flex: none;
+  }
+
+  .student-workspace__account {
+    gap: 4px;
+    padding: 0 4px 0 10px;
+    white-space: nowrap;
+  }
+
+  .student-workspace__account-avatar,
+  .student-workspace__account-name {
     display: none;
+  }
+
+  .student-workspace__account > a,
+  .student-workspace__account > button {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-workspace__menu-toggle {
+    transition: none;
   }
 }

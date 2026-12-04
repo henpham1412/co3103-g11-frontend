@@ -95,6 +95,10 @@ function AuditDetailsView({ details }: { details: AuditDetails }) {
   )
 }
 
+function AuditId({ value }: { value: string }) {
+  return <span className="admin-mono admin-audit-id">{value}</span>
+}
+
 export default function AdminAuditLogsPage() {
   const [actorIdInput, setActorIdInput] = useState('')
   const [actionInput, setActionInput] = useState('ALL')
@@ -339,7 +343,7 @@ export default function AdminAuditLogsPage() {
                     <th>Timestamp</th>
                     <th>Action</th>
                     <th>Entity</th>
-                    <th>Actor UUID</th>
+                    <th>Actor</th>
                     <th>Change Summary</th>
                     <th>Details</th>
                   </tr>
@@ -350,10 +354,18 @@ export default function AdminAuditLogsPage() {
                       <td>{formatAdminTimestamp(entry.created_at)}</td>
                       <td><Tag>{entry.action}</Tag></td>
                       <td>
-                        <div><strong>{entry.entity_type}</strong></div>
-                        <div className="admin-mono">{entry.entity_id}</div>
+                        <div><strong>{entry.entity_label || entry.entity_type}</strong></div>
+                        {entry.entity_label && (
+                          <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+                            {entry.entity_type}
+                          </Typography.Text>
+                        )}
+                        <div><AuditId value={entry.entity_id} /></div>
                       </td>
-                      <td><span className="admin-mono">{entry.actor_id}</span></td>
+                      <td>
+                        {entry.actor_name && <div><strong>{entry.actor_name}</strong></div>}
+                        <AuditId value={entry.actor_id} />
+                      </td>
                       <td>{summarizeDetails(entry.details)}</td>
                       <td>
                         <Button size="small" onClick={() => openAuditLog(entry.audit_log_id)}>
@@ -412,18 +424,28 @@ export default function AdminAuditLogsPage() {
           />
         ) : activeEntry ? (
           <div className="admin-drawer-section">
+            {activeEntry.labels_are_current && (
+              <Alert
+                type="info"
+                showIcon
+                title="Readable labels reflect current LMS records"
+                description="Actor and entity labels are resolved from current local data for readability; the recorded UUIDs and change details below remain immutable."
+              />
+            )}
             <Descriptions column={1} bordered size="small">
               <Descriptions.Item label="Audit Log ID">
                 <span className="admin-mono">{activeEntry.audit_log_id}</span>
               </Descriptions.Item>
               <Descriptions.Item label="Timestamp">{formatAdminTimestamp(activeEntry.created_at)}</Descriptions.Item>
               <Descriptions.Item label="Action"><Tag>{activeEntry.action}</Tag></Descriptions.Item>
-              <Descriptions.Item label="Actor UUID">
-                <span className="admin-mono">{activeEntry.actor_id}</span>
+              <Descriptions.Item label="Actor">
+                {activeEntry.actor_name && <div><strong>{activeEntry.actor_name}</strong></div>}
+                <AuditId value={activeEntry.actor_id} />
               </Descriptions.Item>
               <Descriptions.Item label="Entity Type">{activeEntry.entity_type}</Descriptions.Item>
-              <Descriptions.Item label="Entity UUID">
-                <span className="admin-mono">{activeEntry.entity_id}</span>
+              <Descriptions.Item label="Entity">
+                {activeEntry.entity_label && <div><strong>{activeEntry.entity_label}</strong></div>}
+                <AuditId value={activeEntry.entity_id} />
               </Descriptions.Item>
             </Descriptions>
 

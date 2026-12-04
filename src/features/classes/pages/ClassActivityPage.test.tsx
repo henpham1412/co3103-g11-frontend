@@ -5,9 +5,11 @@ import { ApiError } from "@/api/apiError";
 import type { ClassOutlineResponse } from "../types";
 
 const getClassOutline = vi.hoisted(() => vi.fn());
+const getClassDetails = vi.hoisted(() => vi.fn());
 
 vi.mock("../api/classApi", () => ({
   getClassOutline,
+  getClassDetails,
 }));
 
 vi.mock("./QuizActivityPage", () => ({
@@ -15,10 +17,12 @@ vi.mock("./QuizActivityPage", () => ({
 }));
 
 vi.mock("./AssignmentActivityPage", () => ({
-  default: ({ activityTitle, activityDescription }: { activityTitle: string; activityDescription?: string | null }) => (
+  default: ({ activityTitle, activityDescription, writeEnabled, lifecycleNotice }: { activityTitle: string; activityDescription?: string | null; writeEnabled?: boolean; lifecycleNotice?: React.ReactNode }) => (
     <div data-testid="assignment-activity-page">
       <span>{activityTitle}</span>
       <span>{activityDescription ?? ""}</span>
+      {lifecycleNotice}
+      <button disabled={!writeEnabled}>Fixture submission</button>
     </div>
   ),
 }));
@@ -92,6 +96,7 @@ function renderAt(path: string, extraLink?: { to: string; label: string }) {
 describe("ClassActivityPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    getClassDetails.mockResolvedValue({ class_id: "class-1", status: "ACTIVE" });
   });
 
   it("loads a published QUIZ activity via the authorized class outline", async () => {
@@ -205,4 +210,24 @@ describe("ClassActivityPage", () => {
     expect(await screen.findByText("Class not found.")).toBeInTheDocument();
     expect(screen.queryByTestId("quiz-activity-page")).not.toBeInTheDocument();
   });
+});
+
+it("renders authorized assignment reads and blocks writes when class verification fails, then retries", async () => {
+  getClassDetails.mockRejectedValueOnce(new Error("Network offline"));
+  getClassDetails.mockResolvedValueOnce({ class_id: "class-1", status: "ACTIVE" });
+  getClassOutline.mockResolvedValueOnce(sampleOutline);
+  renderAt("/classes/class-1/lessons/lesson-2/activities/act-asg-2");
+  expect(await screen.findByText("Could not verify class status")).toBeInTheDocument();
+  const submit = screen.getByRole("button", { name: "Fixture submission" });
+  expect(submit).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", { name: "Retry class status" }));
+  await waitFor(() => expect(submit).toBeEnabled());
+});
+
+it("rejects an active response for another class even when the outline loads", async () => {
+  getClassDetails.mockResolvedValueOnce({ class_id: "other-class", status: "ACTIVE" });
+  getClassOutline.mockResolvedValueOnce(sampleOutline);
+  renderAt("/classes/class-1/lessons/lesson-2/activities/act-asg-2");
+  expect(await screen.findByText("Could not verify class status")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Fixture submission" })).toBeDisabled();
 });

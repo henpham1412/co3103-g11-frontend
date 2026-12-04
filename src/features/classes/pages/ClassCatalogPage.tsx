@@ -1,3 +1,4 @@
+import { CourseCover } from "@/components/polish/CourseCover";
 import { useEffect, useState } from "react";
 import {
   Alert,
@@ -453,10 +454,7 @@ function ClassCard({
             onError={() => setFailedCoverUrl(coverUrl)}
           />
         ) : (
-          <span className="class-catalog__cover-lines" aria-hidden="true">
-            <i />
-            <i />
-          </span>
+          <CourseCover courseKey={classItem.class_code} />
         )}
         <span className="class-catalog__subject-icon" aria-hidden="true">
           <BookOutlined />

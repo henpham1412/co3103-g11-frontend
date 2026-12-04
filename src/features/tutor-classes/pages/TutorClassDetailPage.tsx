@@ -200,23 +200,24 @@ export default function TutorClassDetailPage() {
           />
         ) : details ? <>
           <section className="tutor-panel">
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 20, alignItems: "flex-start" }}>
+            <div className="tutor-class-detail-heading">
               <div><Typography.Text type="secondary">{details.class_code}</Typography.Text> <Tag color={details.status === "ACTIVE" ? "green" : "default"}>{details.status}</Tag><Typography.Title level={2}>{details.title}</Typography.Title><Typography.Paragraph type="secondary">{details.description || "No class description."}</Typography.Paragraph></div>
               <Button onClick={openEdit}>Edit Class Settings</Button>
             </div>
             <div className="tutor-class-detail-meta"><span>{details.tutor.full_name} · Tutor</span><span>{details.active_member_count}/{details.max_capacity ?? "∞"} Seats</span><Tag color="blue">{details.enrollment_policy}</Tag></div>
           </section>
 
-          <div className="tutor-page__tabs" role="tablist"><button className={activeTab === "syllabus" ? "is-active" : ""} type="button" role="tab" aria-selected={activeTab === "syllabus"} onClick={() => setActiveTab("syllabus")}>Course Syllabus</button><button className={activeTab === "members" ? "is-active" : ""} type="button" role="tab" aria-selected={activeTab === "members"} onClick={() => setActiveTab("members")}>Member <Tag>{activeMembers?.total_items ?? 0}</Tag></button><button type="button" role="tab" aria-selected={activeTab === "progress"} onClick={() => setActiveTab("progress")}>Progress</button></div>
+          <div className="tutor-page__tabs" role="tablist"><button className={activeTab === "syllabus" ? "is-active" : ""} type="button" role="tab" aria-selected={activeTab === "syllabus"} onClick={() => setActiveTab("syllabus")}>Course Syllabus</button><button className={activeTab === "members" ? "is-active" : ""} type="button" role="tab" aria-selected={activeTab === "members"} onClick={() => setActiveTab("members")}>Member <Tag>{activeMembers?.total_items ?? 0}</Tag></button><button className={activeTab === "progress" ? "is-active" : ""} type="button" role="tab" aria-selected={activeTab === "progress"} onClick={() => setActiveTab("progress")}>Progress</button></div>
           {activeTab === "syllabus" ? <section className="tutor-panel tutor-syllabus">
-            <header className="tutor-syllabus__heading"><div><h2>Course Syllabus</h2><span>{outline?.chapters.length ?? 0} chapters · {outline?.chapters.reduce((sum, chapter) => sum + chapter.lessons.length, 0) ?? 0} lessons</span></div><Link to={`/tutor/classes/${classId}/content`}><Button icon={<FolderOpenOutlined />}>Manage content</Button></Link></header>
+            <header className="tutor-syllabus__heading"><div><h2>Course Syllabus</h2><span>{outline?.chapters.length ?? 0} chapters · {outline?.chapters.reduce((sum, chapter) => sum + chapter.lessons.length, 0) ?? 0} lessons</span></div><Link to={`/tutor/classes/${classId}/content`}><Button icon={<FolderOpenOutlined />}>{archived ? "View content (read-only)" : "Manage content"}</Button></Link></header>
+            {archived && <Alert className="tutor-page__notice" type="warning" showIcon title="This class is archived and read-only" description="Curriculum editing is disabled while archived. Restore the class to Active in Class Settings to resume editing." />}
             <Alert type="info" showIcon title="Tutor preview includes hidden content. Students can only access published content inside published chapters." />
             {outline?.chapters.length ? <div className="tutor-syllabus__chapters">{outline.chapters.map((chapter, index) => <article className="tutor-syllabus__chapter" key={chapter.chapter_id}><header><strong>Chapter {index + 1} · {chapter.title}</strong><Tag color={chapter.status === "PUBLISHED" ? "green" : "default"}>{chapter.status}</Tag></header>{chapter.lessons.map((lesson, lessonIndex) => <div className="tutor-syllabus__lesson" key={lesson.lesson_id}><span>{index + 1}.{lessonIndex + 1} · {lesson.title}</span><span>{lesson.estimated_duration ?? "—"} mins · {lesson.status}</span></div>)}</article>)}</div> : <Empty description="No syllabus content yet" />}
           </section> : activeTab === "progress" ? <TutorProgressPanel classId={classId} revision={reload} /> : <>
           <section className="tutor-page__section tutor-panel">
             <div style={{ display: "flex", justifyContent: "space-between", gap: 16, alignItems: "center" }}><div><h2>Class members</h2><div className="tutor-panel__sub">Search by name or email across both rosters. Student identifiers are shown when names and emails are not included in the response.</div></div><span>{activeMembers?.total_items ?? 0} active students · Capacity {details.max_capacity ?? "unlimited"}</span></div>
             {archived && <Alert className="tutor-page__notice" type="info" showIcon title="This class is archived" description="Approve, reject and remove stay closed. Set the lifecycle back to Active before changing membership." />}
-            <div className="tutor-class-filters">
+            <div className="tutor-roster-filters">
               <Input.Search allowClear maxLength={100} placeholder="Search by name or email" value={search} onChange={(event) => setSearch(event.target.value)} onSearch={runRosterSearch} />
               <Select value={sort} onChange={(value) => { activePage.current = 1; pendingPage.current = 1; setSort(value); refresh(); }} options={ROSTER_SORTS} aria-label="Roster ordering" />
             </div>
@@ -243,10 +244,11 @@ export default function TutorClassDetailPage() {
             <Form.Item name="prerequisites_description" label="Prerequisites"><Input /></Form.Item>
             <Form.Item name="enrollment_policy" label="Enrollment Policy"><Select options={[{ value: "OPEN", label: "Open enrollment" }, { value: "APPROVAL_REQUIRED", label: "Approval required" }]} /></Form.Item>
             <Form.Item name="status" label="Lifecycle Status"><Select options={[{ value: "ACTIVE", label: "Active" }, { value: "ARCHIVED", label: "Archived" }]} /></Form.Item>
-            <Form.Item label="Thumbnail" extra="JPEG, PNG or WebP up to 5 MB, uploaded only after the settings are saved. The current LMS build has no POST /classes/{id}/thumbnail yet, so the upload can fail while the saved settings stay in place.">
+            <Form.Item label="Thumbnail" extra={archived ? "Thumbnail upload is disabled while the class is archived. Restore to Active first." : "JPEG, PNG or WebP up to 5 MB, uploaded after settings are saved."}>
               <Upload
                 accept={THUMBNAIL_TYPES.join(",")}
                 maxCount={1}
+                disabled={archived}
                 listType="picture"
                 fileList={thumbnailFile ? [{ uid: "thumbnail", name: thumbnailFile.name, status: "done" }] : []}
                 beforeUpload={(file) => {
@@ -263,7 +265,7 @@ export default function TutorClassDetailPage() {
                 }}
                 onRemove={() => setThumbnailFile(undefined)}
               >
-                <Button>Choose image</Button>
+                <Button disabled={archived}>Choose image</Button>
               </Upload>
             </Form.Item>
           </Form>

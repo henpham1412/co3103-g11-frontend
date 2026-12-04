@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { HttpResponse, http } from 'msw'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -78,4 +78,149 @@ it('renders assignment history items with submission_id and assignment status', 
   expect(screen.getByText('Graded')).toBeInTheDocument();
   expect(screen.getByText('Late')).toBeInTheDocument();
   expect(screen.getByText('Excellent work')).toBeInTheDocument();
+  expect(screen.getAllByRole('button', { name: /Download file/i })).toHaveLength(2);
 });
+
+it('filters by assessment type and opens the quiz result drawer (F12)', async () => {
+  const requests: string[] = [];
+  server.use(
+    http.get(endpoint, ({ request }) => {
+      const url = new URL(request.url);
+      requests.push(url.search);
+      return HttpResponse.json({
+        items: [
+          {
+            ...row(1, 'SUBMITTED', 100),
+            class_title: 'CS101 - Foundations',
+            class_status: 'ACTIVE',
+            lesson_id: 'lesson-1',
+            final_score: 100,
+            passed: true,
+          },
+        ],
+        page: 1,
+        size: 20,
+        total_items: 1,
+        total_pages: 1,
+      });
+    }),
+    http.get('http://localhost:8081/api/v1/quiz-attempts/attempt-1/result', () =>
+      HttpResponse.json({
+        attempt_id: 'attempt-1',
+        status: 'SUBMITTED',
+        auto_submitted: false,
+        score: 100,
+        final_score: 100,
+        grading_method: 'HIGHEST',
+        required_score: 70,
+        passed: true,
+        attempt_number: 1,
+        submitted_at: '2026-11-01T01:00:00Z',
+        questions: [],
+      })),
+  );
+
+  show();
+  expect(await screen.findByText('CS101 - Foundations')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Quiz 1' })).toHaveAttribute(
+    'href',
+    '/classes/class-123/lessons/lesson-1/activities/activity-1',
+  );
+
+  fireEvent.click(screen.getByText('Assignments'));
+  await waitFor(() => {
+    expect(requests).toContain('?page=1&size=20&type=ASSIGNMENT');
+  });
+
+  fireEvent.click(screen.getByText('Quizzes'));
+  await waitFor(() => {
+    expect(requests).toContain('?page=1&size=20&type=QUIZ');
+  });
+
+  fireEvent.click(screen.getByRole('button', { name: /View result/i }));
+  expect(await screen.findByText('Quiz result · Quiz 1')).toBeInTheDocument();
+  expect(await within(screen.getByRole('dialog')).findByText('Passed')).toBeInTheDocument();
+});
+
+it('filters by an archived class beyond the first 100 memberships', async () => {
+  const classPages: number[] = [];
+  const requestedClassIds: Array<string | null> = [];
+  const classItem = (id: string, code: string, title: string) => ({
+    class_id: id,
+    class_code: code,
+    title,
+    class_status: 'ACTIVE',
+    membership_status: 'ACTIVE',
+  });
+  const firstPage = Array.from({ length: 99 }, (_, index) =>
+    classItem(`class-${index}`, `CS${index}`, `Course ${index}`),
+  );
+  server.use(
+    http.get('http://localhost:8081/api/v1/me/classes', ({ request }) => {
+      const page = Number(new URL(request.url).searchParams.get('page'));
+      classPages.push(page);
+      const items = page === 1
+        ? [...firstPage, { ...classItem('pending', 'PEND', 'Pending Course'), membership_status: 'PENDING' }]
+        : [{ ...classItem('archived', 'CS101', 'Capstone'), class_status: 'ARCHIVED' }];
+      return HttpResponse.json({ items, page, size: 100, total_items: 101, total_pages: 2 });
+    }),
+    http.get(endpoint, ({ request }) => {
+      const classId = new URL(request.url).searchParams.get('class_id');
+      requestedClassIds.push(classId);
+      const items = classId === 'archived'
+        ? [{ ...row(101), class_id: classId, class_title: 'Capstone', class_status: 'ARCHIVED' }]
+        : [];
+      return HttpResponse.json({ items, page: 1, size: 20, total_items: items.length, total_pages: items.length });
+    }),
+  );
+
+  show();
+  await waitFor(() => expect(classPages).toEqual([1, 2]));
+
+  const filter = screen.getByRole('combobox', { name: 'Filter by class' });
+  fireEvent.mouseDown(filter);
+  fireEvent.change(filter, { target: { value: 'Capstone' } });
+  await screen.findByText('CS101 · Capstone (Archived)');
+  fireEvent.change(filter, { target: { value: 'Pending Course' } });
+  expect(await screen.findAllByText('No data')).not.toHaveLength(0);
+  fireEvent.change(filter, { target: { value: 'Capstone' } });
+  fireEvent.click(await screen.findByText('CS101 · Capstone (Archived)'));
+
+  expect(await screen.findByText('Quiz 101')).toBeInTheDocument();
+  expect(requestedClassIds).toEqual([null, 'archived']);
+});
+
+it('renders one accessible compact record list without a second data request', async () => {
+  const matchMedia = window.matchMedia
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    ...matchMedia(query), matches: query === '(max-width: 1199px)',
+  }))
+  let reads = 0
+  server.use(http.get(endpoint, () => {
+    reads++
+    return HttpResponse.json({
+      items: [
+        { ...row(1, 'SUBMITTED', 0), final_score: 0, passed: false, class_title: 'First Class', class_status: 'ACTIVE' },
+        { ...row(2, 'SUBMITTED', 80), class_title: 'Archived Class', class_status: 'ARCHIVED' },
+        { ...row(3, 'GRADED', 91), type: 'ASSIGNMENT', attempt_id: null, submission_id: 'submission-1' },
+      ],
+      page: 1, size: 20, total_items: 3, total_pages: 1,
+    })
+  }))
+  const ui = show()
+  try {
+    const list = within(await screen.findByRole('list', { name: 'Assessment records' }))
+    expect(list.getAllByRole('listitem')).toHaveLength(3)
+    expect(list.getByText('Final: 0%')).toBeInTheDocument()
+    expect(list.getByText('Not passed')).toBeInTheDocument()
+    expect(list.getByText('First Class')).toBeInTheDocument()
+    expect(list.getAllByText('Review topic')).toHaveLength(3)
+    expect(list.getAllByRole('button', { name: 'View result' })).toHaveLength(1)
+    expect(list.getByRole('button', { name: 'Download file' })).toBeEnabled()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(reads).toBe(1)
+  } finally {
+    ui.unmount()
+    vi.stubGlobal('matchMedia', matchMedia)
+  }
+})

@@ -1,0 +1,36 @@
+.workspace-access-notice {
+  max-width: 720px;
+  margin: 48px auto;
+  padding-inline: clamp(16px, 4vw, 24px);
+}
+
+.workspace-access-notice__message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.workspace-access-notice__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+@media (max-width: 768px) {
+  .workspace-access-notice__alert.ant-alert {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 12px;
+  }
+
+  .workspace-access-notice__alert .workspace-access-notice__icon,
+  .workspace-access-notice__alert .workspace-access-notice__action-slot {
+    margin-inline: 0;
+  }
+
+  .workspace-access-notice__action-slot {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+}

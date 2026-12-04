@@ -37,8 +37,12 @@ export type ContentType = 'DISCUSSION' | 'MATERIAL'
 export interface ModerationTarget {
   content_id: string
   class_id: string | null
+  class_title?: string | null
   lesson_id: string | null
+  lesson_title?: string | null
   author_id: string | null
+  author_name?: string | null
+  author_email?: string | null
   parent_id: string | null
   title: string | null
   content: string | null
@@ -51,12 +55,19 @@ export interface ModerationTarget {
 export interface AdminContentReport {
   report_id: string
   reporter_id: string
+  reporter_name?: string | null
+  reporter_email?: string | null
   content_type: ContentType
   content_id: string
+  target_title?: string | null
+  class_id?: string | null
+  class_title?: string | null
   reason: 'SPAM' | 'HARASSMENT' | 'INAPPROPRIATE' | 'OTHER'
   description: string | null
   status: ReportStatus
   reviewed_by: string | null
+  reviewed_by_name?: string | null
+  reviewed_by_email?: string | null
   reviewed_at: string | null
   created_at: string
   target_available: boolean
@@ -120,9 +131,12 @@ export type AuditDetails = { unavailable: true }
 export interface AuditLog {
   audit_log_id: string
   actor_id: string
+  actor_name?: string | null
   action: string
   entity_type: string
   entity_id: string
+  entity_label?: string | null
+  labels_are_current?: boolean
   details: AuditDetails
   created_at: string
 }

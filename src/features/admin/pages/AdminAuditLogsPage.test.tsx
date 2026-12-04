@@ -129,4 +129,32 @@ describe('AdminAuditLogsPage', () => {
       })
     } finally { view.close() }
   })
+
+  it('displays readable actor and entity labels with current-label notice while preserving immutable UUIDs (F17)', async () => {
+    const labeledEntry = auditLog({
+      actor_name: 'Admin Ada',
+      entity_label: 'Student Clara',
+      labels_are_current: true,
+    })
+
+    server.use(
+      http.get(`${BASE}/admin/users/${USER_ID}`, () => HttpResponse.json(adminUser())),
+      http.get(`${BASE}/admin/audit-logs`, () => HttpResponse.json(page([labeledEntry]))),
+      http.get(`${BASE}/admin/audit-logs/${LOG_ID}`, () => HttpResponse.json(labeledEntry)),
+    )
+
+    const view = mountAuditLogsPage()
+    try {
+      expect(await screen.findByText('Admin Ada')).toBeInTheDocument()
+      expect(screen.getByText('Student Clara')).toBeInTheDocument()
+      expect(screen.getByText(USER_ID)).toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'View' }))
+      const drawer = await screen.findByRole('dialog')
+      expect(await within(drawer).findByText('Readable labels reflect current LMS records')).toBeInTheDocument()
+      expect(within(drawer).getByText('Admin Ada')).toBeInTheDocument()
+      expect(within(drawer).getByText('Student Clara')).toBeInTheDocument()
+      expect(within(drawer).getByText(LOG_ID)).toBeInTheDocument()
+    } finally { view.close() }
+  })
 })

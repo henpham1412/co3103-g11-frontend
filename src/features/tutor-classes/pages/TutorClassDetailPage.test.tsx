@@ -372,6 +372,18 @@ describe('FE-4 tutor class detail', () => {
     await waitFor(() => expect(tutorApi.getTutorClassMembers.mock.calls.length).toBeGreaterThan(rosterCallsBefore))
   })
 
+  it('cancels edited settings without a save and restores server values on reopen', async () => {
+    renderPage()
+    const edit = await screen.findByRole('button', { name: 'Edit Class Settings' })
+    fireEvent.click(edit)
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Unsaved class name' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Cancel$/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(tutorApi.updateTutorClass).not.toHaveBeenCalled()
+    fireEvent.click(edit)
+    expect(await screen.findByLabelText('Title')).toHaveValue('Programming Foundations')
+  })
+
   it('keeps an invalid settings form from reaching the API', async () => {
     renderPage()
     await screen.findByText('Programming Foundations')
@@ -460,7 +472,7 @@ it('refreshes the FE-8 progress tab after a real parent removal/reload cycle', a
     class_member_id: activeMember.class_member_id, student_id: activeMember.student_id, student_name: 'Selected learner',
     completed_lessons: 0, eligible_lessons: 2, progress_percentage: 0, status: 'IN_PROGRESS',
   }] }))
-  tutorApi.getTutorMemberProgress.mockResolvedValue(memberProgress(activeMember.class_member_id))
+  tutorApi.getTutorMemberProgress.mockResolvedValue({ ...memberProgress(activeMember.class_member_id), student_id: activeMember.student_id })
   tutorApi.removeTutorMember.mockImplementation(async () => { removed = true; rosterFor([], [pendingMember]) })
   renderPage()
   await screen.findByText('Programming Foundations')

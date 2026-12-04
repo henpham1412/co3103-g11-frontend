@@ -24,13 +24,13 @@ it.each([403, 404, 500])('clears the previous member on a new detail failure (%s
   const ui = render(<TutorProgressPanel classId="class-123" revision={0} />); await select(); await screen.findByText('Known zero: WEAK');
   api.getTutorMemberProgress.mockRejectedValue(new ApiError({ status, message: 'Read denied', error: 'Unavailable', timestamp: '', path: '' })); await select('b');
   expect(screen.queryByText('Known zero: WEAK')).not.toBeInTheDocument(); expect(await screen.findByText('Could not load student progress')).toBeInTheDocument();
-  expect(screen.queryByText('Student a')).not.toBeInTheDocument(); ui.unmount();
+  expect(screen.queryByRole('heading', { name: 'Learner a' })).not.toBeInTheDocument(); ui.unmount();
 })
 it('invalidates old member data immediately on a class change', async () => {
   const ui = render(<TutorProgressPanel classId="class-123" revision={0} />); await select(); await screen.findByText('Known zero: WEAK');
   ui.rerender(<TutorProgressPanel classId="other-class" revision={0} />);
   expect(screen.queryByText('Known zero: WEAK')).not.toBeInTheDocument(); await screen.findByRole('button', { name: /Learner a/ });
-  expect(screen.queryByText('Student a')).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Learner a' })).not.toBeInTheDocument();
 })
 it('removal followed by reload cannot retain details of an inactive member', async () => {
   const ui = render(<TutorProgressPanel classId="class-123" revision={0} />); await select(); await screen.findByText('Known zero: WEAK');
@@ -47,7 +47,27 @@ it('revalidates a still-active selected member when reload changes', async () =>
 it('ignores older in-flight results even when the transport ignores cancellation', async () => {
   let finish!: (value: ReturnType<typeof memberProgress>) => void;
   api.getTutorMemberProgress.mockImplementation((_id: string, member: string) => member === 'a' ? new Promise(resolve => { finish = resolve }) : Promise.resolve(memberProgress('b')));
-  render(<TutorProgressPanel classId="class-123" revision={0} />); await select(); await select('b'); await screen.findByText('Student b');
+  render(<TutorProgressPanel classId="class-123" revision={0} />); await select(); await select('b'); await screen.findByRole('heading', { name: 'Learner b' });
   await act(async () => finish(memberProgress('a')));
-  expect(screen.queryByText('Student a')).not.toBeInTheDocument(); expect(screen.getByText('Student b')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Learner a' })).not.toBeInTheDocument(); expect(screen.getByRole('heading', { name: 'Learner b' })).toBeInTheDocument();
 })
+
+it('uses the scoped summary name for the selected authorized detail', async () => {
+  const roster = tutorProgress();
+  roster.members[0] = { ...roster.members[0], student_name: 'Student Ann Le', completed_lessons: 3, eligible_lessons: 3, progress_percentage: 100 };
+  api.getTutorClassProgress.mockResolvedValue(roster);
+  render(<TutorProgressPanel classId="class-123" revision={0} />);
+  expect(await screen.findByText('3/3 lessons')).toBeInTheDocument();
+  expect(api.getTutorMemberProgress).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'View progress for Student Ann Le' }));
+  expect(await screen.findByRole('heading', { name: 'Student Ann Le' })).toBeInTheDocument();
+  expect(api.getTutorMemberProgress).toHaveBeenCalledExactlyOnceWith('class-123', 'a', expect.any(AbortSignal));
+});
+
+it('withholds mismatched details even when the server returns a successful response', async () => {
+  api.getTutorMemberProgress.mockResolvedValue(memberProgress('b', 'other-class'));
+  render(<TutorProgressPanel classId="class-123" revision={0} />);
+  await select();
+  expect(await screen.findByText('Could not verify student progress')).toBeInTheDocument();
+  expect(screen.queryByText('Known zero: WEAK')).not.toBeInTheDocument();
+});

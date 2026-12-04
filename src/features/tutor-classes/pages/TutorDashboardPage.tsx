@@ -1,70 +1,86 @@
-import { useEffect, useMemo, useState } from "react";
-import { Alert, Button, Empty, Spin, Statistic, Typography } from "antd";
+import { chartColors } from "@/components/polish/chartPalette";
+import { CourseCover } from "@/components/polish/CourseCover";
+import { useCallback } from "react";
+import { ArrowRightOutlined, BookOutlined, CheckSquareOutlined, TeamOutlined, UserAddOutlined } from "@ant-design/icons";
+import { Alert, Button, Skeleton, Tag } from "antd";
 import { Link } from "react-router-dom";
-import TutorWorkspaceLayout from "../../../components/layout/TutorWorkspaceLayout";
-import { normalizeApiError } from "@/api/apiError";
-import { getTutorClasses } from "../api/tutorClassApi";
-import type { TutorClass } from "../types";
-import { tutorErrorText } from "../utils/tutorErrorText";
+import TutorWorkspaceLayout from "@/components/layout/TutorWorkspaceLayout";
+import { DashboardEmpty, DashboardHero, DashboardMetric, MetricChart } from "@/components/polish/DashboardVisuals";
+import { useProgressResource } from "@/features/classes/hooks/useProgressResource";
+import { getTutorClasses, getTutorDashboardSummary } from "../api/tutorClassApi";
 
 export default function TutorDashboardPage() {
-  const [classes, setClasses] = useState<TutorClass[]>([]);
-  const [totalClasses, setTotalClasses] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string>();
-  const [permissionDenied, setPermissionDenied] = useState(false);
+  const loadSummary = useCallback((signal: AbortSignal) => getTutorDashboardSummary(signal), []);
+  const loadClasses = useCallback((signal: AbortSignal) => getTutorClasses({ page: 1, size: 6, sort: "created_at,desc" }, signal), []);
+  const summary = useProgressResource("tutor-dashboard-summary", loadSummary);
+  const classes = useProgressResource("tutor-dashboard-classes", loadClasses);
+  const data = summary.data;
+  const completion = data?.eligible_active_memberships
+    ? Math.round(data.completed_memberships * 100 / data.eligible_active_memberships) : undefined;
+  const editable = classes.data?.items.find(item => item.status === "ACTIVE");
 
-  useEffect(() => {
-    const controller = new AbortController();
-    getTutorClasses({ page: 1, size: 100, sort: "created_at,desc" }, controller.signal)
-      .then(async (firstPage) => {
-        const laterPages = await Promise.all(Array.from({ length: Math.max(0, firstPage.total_pages - 1) }, (_, index) =>
-          getTutorClasses({ page: index + 2, size: 100, sort: "created_at,desc" }, controller.signal)));
-        setClasses([ ...firstPage.items, ...laterPages.flatMap((page) => page.items) ]);
-        setTotalClasses(firstPage.total_items);
-        setError(undefined);
-        setPermissionDenied(false);
-      })
-      .catch((cause: unknown) => {
-        if (controller.signal.aborted) return;
-        if (normalizeApiError(cause).status === 403) setPermissionDenied(true);
-        setError(tutorErrorText(cause));
-      })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, []);
+  return <TutorWorkspaceLayout currentPage="Dashboard">
+    <main className="polish-dashboard">
+      <DashboardHero title="Teaching overview" variant="tutor"
+        description="See what needs your attention and keep your classes moving."
+        action={<>
+          <Link to="/tutor/classes" className="learning-cta">Manage classes <ArrowRightOutlined /></Link>
+          {editable && <Link to={"/tutor/classes/" + editable.class_id + "/content"} className="learning-cta learning-cta--quiet">Manage content</Link>}
+        </>} />
 
-  const summary = useMemo(() => ({
-    active: classes.filter((item) => item.status === "ACTIVE").length,
-    archived: classes.filter((item) => item.status === "ARCHIVED").length,
-  }), [classes]);
-  const activeClasses = classes.filter((item) => item.status === "ACTIVE");
+      {summary.error && <Alert type="warning" showIcon title="Dashboard totals are unavailable" description={summary.error}
+        action={<Button size="small" onClick={summary.retry}>Retry totals</Button>} />}
+      <section className="dashboard-metrics" aria-label="Teaching metrics">
+        <DashboardMetric label="Active classes" icon={<BookOutlined />} value={data?.active_classes} loading={summary.loading}
+          detail={data ? data.archived_classes + " archived" : "Owned classes"} />
+        <DashboardMetric label="Active enrollments" icon={<TeamOutlined />} value={data?.active_enrollments}
+          loading={summary.loading} detail="Memberships in active classes" tone="mint" />
+        <DashboardMetric label="Pending requests" icon={<UserAddOutlined />} value={data?.pending_requests}
+          loading={summary.loading} detail="Awaiting enrollment review" tone="lilac" />
+        <DashboardMetric label="Awaiting grading" icon={<CheckSquareOutlined />} value={data?.assignments_awaiting_grading}
+          loading={summary.loading} detail="Submitted assignments" tone="amber" />
+      </section>
 
-  return (
-    <TutorWorkspaceLayout currentPage="Dashboard">
-      <main className="tutor-page tutor-dashboard">
-        <div className="tutor-page__heading"><div><Typography.Title level={2}>Tutor Dashboard</Typography.Title><Typography.Paragraph type="secondary">Review your classes and continue preparing course content.</Typography.Paragraph></div></div>
-        {permissionDenied ? (
-          <Alert type="warning" showIcon title="Tutor workspace is not available to your account" description="The LMS refused the tutor class list, so no metrics or class shortcuts are shown." />
-        ) : error ? (
-          <Alert type="error" showIcon title="Could not load your dashboard" description={error} />
-        ) : null}
-        {loading ? <div className="tutor-page__loading"><Spin /></div> : !permissionDenied && <>
-          <section className="tutor-dashboard__metrics">
-            <div className="tutor-panel"><Statistic title="Active Classes" value={summary.active} /><span>{summary.archived} archived · {totalClasses} total classes</span></div>
-            <div className="tutor-panel"><Statistic title="Enrolled Students" value="—" /><span>The class-list API does not include enrollment totals.</span></div>
-            <div className="tutor-panel"><Statistic title="Pending Requests" value="—" /><span>Open a class to review its requests</span></div>
-          </section>
-          <section className="tutor-panel tutor-dashboard__activity">
-            <div><Typography.Title level={4}>Recent Class Activity</Typography.Title><Typography.Text type="secondary">Latest updates from your classes</Typography.Text></div>
-            <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="The current API does not provide an activity feed." />
-          </section>
-          <section className="tutor-dashboard__bottom">
-            <div className="tutor-panel"><Typography.Title level={4}>Your teaching workspace</Typography.Title><Typography.Text type="secondary">{summary.active} active classes</Typography.Text><div className="tutor-dashboard__class-links">{activeClasses.length ? activeClasses.slice(0, 3).map((item) => <Link key={item.class_id} to={`/tutor/classes/${item.class_id}`}><strong>{item.title}</strong><span>{item.class_code}</span><span>{item.enrollment_policy}</span></Link>) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="No active classes" />}</div></div>
-            <div className="tutor-panel"><Typography.Title level={4}>Continue editing</Typography.Title><Typography.Text type="secondary">Open a class to manage its chapters, lessons and materials.</Typography.Text>{activeClasses[0] ? <div className="tutor-dashboard__continue"><strong>{activeClasses[0].title}</strong><span>{activeClasses[0].class_code}</span><Link to={`/tutor/classes/${activeClasses[0].class_id}/content`}><Button type="primary" block>Manage content</Button></Link></div> : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Create a class to get started" />}</div>
-          </section>
-        </>}
-      </main>
-    </TutorWorkspaceLayout>
-  );
+      <div className="dashboard-split">
+        <section className="dashboard-panel">
+          <h2>Student completion</h2>
+          {summary.loading ? <Skeleton active /> : data && completion !== undefined ?
+            <MetricChart kind="ring" title="Membership completion" center={completion + "%"} subtitle="Eligible memberships"
+              data={[{ label: "Complete", value: data.completed_memberships, color: chartColors[1] },
+                { label: "In progress", value: data.eligible_active_memberships - data.completed_memberships, color: chartColors[0] }]} /> :
+            <p>{summary.error ? "Completion is unavailable." : "No active memberships with eligible lessons."}</p>}
+        </section>
+        <section className="dashboard-panel">
+          <h2>Needs your attention</h2>
+          {summary.loading ? <Skeleton active /> : data && (data.pending_requests > 0 || data.assignments_awaiting_grading > 0) ?
+            <ul className="dashboard-queue">
+              {data.pending_requests > 0 && <li><Link to="/tutor/classes"><span>Review enrollment requests</span><Tag color="purple">{data.pending_requests}</Tag></Link></li>}
+              {data.assignments_awaiting_grading > 0 && <li><Link to="/tutor/classes"><span>Review assignment submissions</span><Tag color="gold">{data.assignments_awaiting_grading}</Tag></Link></li>}
+            </ul> : summary.error ? <p>Review class queues individually.</p> : <DashboardEmpty title="You're all caught up" />}
+        </section>
+      </div>
+
+      <section aria-label="Owned classes">
+        <div className="dashboard-heading"><h2>Owned classes</h2><Link to="/tutor/classes">View all classes <ArrowRightOutlined /></Link></div>
+        {classes.loading ? <div className="dashboard-panel"><Skeleton active /></div> : classes.error ?
+          <Alert type="error" showIcon title="Could not load your classes" description={classes.error}
+            action={<Button onClick={classes.retry}>Retry classes</Button>} /> :
+          classes.data?.items.length ? <div className="dashboard-course-grid">
+            {classes.data.items.map(item => <article key={item.class_id} className="dashboard-course">
+              <div className="dashboard-course__image"><CourseCover src={item.thumbnail_url} courseKey={item.class_code} />
+                <span className="dashboard-course__code">{item.class_code}</span></div>
+              <div className="dashboard-course__body">
+                <h3><Link to={"/tutor/classes/" + item.class_id}>{item.title}</Link></h3>
+                <div><Tag color={item.status === "ACTIVE" ? "green" : "default"}>{item.status === "ACTIVE" ? "Active" : "Archived"}</Tag></div>
+                <div className="dashboard-course__actions">
+                  <Link className="dashboard-course__link" to={"/tutor/classes/" + item.class_id + (item.status === "ACTIVE" ? "/content" : "")}>
+                    {item.status === "ACTIVE" ? "Manage content" : "Review class"} <ArrowRightOutlined />
+                  </Link>
+                </div>
+              </div>
+            </article>)}
+          </div> : <DashboardEmpty title="You don't own any classes yet"><Link to="/tutor/classes">Open class management</Link></DashboardEmpty>}
+      </section>
+    </main>
+  </TutorWorkspaceLayout>;
 }

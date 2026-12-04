@@ -8,7 +8,6 @@ import AdminRoute from "@/features/admin/AdminRoute";
 import AdminWorkspaceLayout from "@/features/admin/AdminWorkspaceLayout";
 import AdminUsersPage from "@/features/admin/pages/AdminUsersPage";
 import AdminContentReportsPage from "@/features/admin/pages/AdminContentReportsPage";
-import AdminReportsPage from "@/features/admin/pages/AdminReportsPage";
 import AdminAuditLogsPage from "@/features/admin/pages/AdminAuditLogsPage";
 
 import ClassActivityPage from "../features/classes/pages/ClassActivityPage";
@@ -17,6 +16,7 @@ import ClassCatalogPage from "../features/classes/pages/ClassCatalogPage";
 import ClassDetailPage from "../features/classes/pages/ClassDetailPage";
 import ClassProgressPage from "../features/classes/pages/ClassProgressPage";
 import StudentLessonPage from "../features/classes/pages/StudentLessonPage";
+import StudentRoute from "../features/classes/StudentRoute";
 import DiscussionBoardPage from "../features/discussions/pages/DiscussionBoardPage";
 import DiscussionHubPage from "../features/discussions/pages/DiscussionHubPage";
 import DiscussionThreadPage from "../features/discussions/pages/DiscussionThreadPage";
@@ -27,11 +27,9 @@ import TutorContentManagementPage from "../features/tutor-classes/pages/TutorCon
 import TutorQuizPage from "../features/tutor-classes/pages/TutorQuizPage";
 import TutorAssignmentPage from "../features/tutor-classes/pages/TutorAssignmentPage";
 import TutorAssignmentGradingPage from "../features/tutor-classes/pages/TutorAssignmentGradingPage";
-import TutorDashboardPage from "../features/tutor-classes/pages/TutorDashboardPage";
 import TutorRoute from "../features/tutor-classes/TutorRoute";
 import App from "./App";
 import NotFoundPage from "./NotFoundPage";
-import WorkspaceSectionPage from "./WorkspaceSectionPage";
 
 export function hasAppRoute(path: string): boolean {
   const matches = matchRoutes(router.routes, path);
@@ -80,7 +78,7 @@ export const router = createBrowserRouter([
                 { index: true, element: <Navigate to="/admin/users" replace /> },
                 { path: 'users', element: <AdminUsersPage /> },
                 { path: 'content-reports', element: <AdminContentReportsPage /> },
-                { path: 'reports', element: <AdminReportsPage /> },
+                { path: 'reports', lazy: async () => ({ Component: (await import("@/features/admin/pages/AdminReportsPage")).default }) },
                 { path: 'audit-logs', element: <AdminAuditLogsPage /> },
               ],
             }],
@@ -93,28 +91,33 @@ export const router = createBrowserRouter([
               { path: 'profile', lazy: async () => ({ Component: (await import('@/features/profile/pages/ProfilePage')).default }) },
             ],
           },
-          { path: "/classes", element: <ClassCatalogPage /> },
-          { path: "/classes/:classId", element: <ClassDetailPage /> },
-          { path: "/classes/:classId/progress", element: <ClassProgressPage /> },
-          { path: "/classes/:classId/discussions", element: <DiscussionBoardPage variant="student" /> },
           {
-            path: "/classes/:classId/discussions/:discussionId",
-            element: <DiscussionThreadPage variant="student" />,
+            element: <StudentRoute />,
+            children: [
+              { path: "/dashboard", lazy: async () => ({ Component: (await import("../features/classes/pages/StudentDashboardPage")).default }) },
+              { path: "/classes", element: <ClassCatalogPage /> },
+              { path: "/classes/:classId", element: <ClassDetailPage /> },
+              { path: "/classes/:classId/progress", element: <ClassProgressPage /> },
+              { path: "/classes/:classId/discussions", element: <DiscussionBoardPage variant="student" /> },
+              {
+                path: "/classes/:classId/discussions/:discussionId",
+                element: <DiscussionThreadPage variant="student" />,
+              },
+              { path: "/classes/:classId/lessons/:lessonId", element: <StudentLessonPage /> },
+              {
+                path: "/classes/:classId/lessons/:lessonId/activities/:activityId",
+                element: <ClassActivityPage />,
+              },
+              { path: "/assessment-history", element: <AssessmentHistoryPage /> },
+              { path: "/discussion", element: <DiscussionHubPage variant="student" /> },
+              { path: "/notifications", element: <NotificationsPage variant="student" isRouteAvailable={hasAppRoute} /> },
+            ],
           },
-          { path: "/classes/:classId/lessons/:lessonId", element: <StudentLessonPage /> },
-          {
-            path: "/classes/:classId/lessons/:lessonId/activities/:activityId",
-            element: <ClassActivityPage />,
-          },
-          { path: "/assessment-history", element: <AssessmentHistoryPage /> },
-          { path: "/dashboard", element: <WorkspaceSectionPage /> },
-          { path: "/discussion", element: <DiscussionHubPage variant="student" /> },
-          { path: "/notifications", element: <NotificationsPage variant="student" isRouteAvailable={hasAppRoute} /> },
           {
             element: <TutorRoute />,
             children: [
               { path: "/tutor", element: <Navigate to="/tutor/dashboard" replace /> },
-              { path: "/tutor/dashboard", element: <TutorDashboardPage /> },
+              { path: "/tutor/dashboard", lazy: async () => ({ Component: (await import("../features/tutor-classes/pages/TutorDashboardPage")).default }) },
               { path: "/tutor/classes", element: <TutorClassManagementPage /> },
               { path: "/tutor/classes/:classId", element: <TutorClassDetailPage /> },
               { path: "/tutor/classes/:classId/content", element: <TutorContentManagementPage /> },

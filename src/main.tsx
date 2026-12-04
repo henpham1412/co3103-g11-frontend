@@ -9,6 +9,7 @@ import "antd/dist/reset.css";
 import "@fontsource-variable/inter";
 import "@fontsource/ibm-plex-mono";
 import "./styles/global.css";
+import "./styles/polish.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

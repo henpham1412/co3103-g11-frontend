@@ -23,6 +23,8 @@ export interface AssignmentSubmission {
   assignment_id: string;
   class_member_id: string;
   student_id: string;
+  student_name?: string | null;
+  student_email?: string | null;
   file_name: string;
   mime_type: string;
   size_bytes: number;
@@ -83,6 +85,25 @@ export async function downloadAssignmentAttachment(
   const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
   const quoted = disposition?.match(/filename="?([^";]+)"?/i)?.[1];
   const filename = encoded ? decodeURIComponent(encoded) : (quoted ?? "attachment");
+  return { blob: response.data, filename };
+}
+
+/**
+ * Downloads a student's own submitted file via the authenticated LMS submission endpoint (F10).
+ */
+export async function downloadStudentSubmission(
+  submissionId: string,
+  fallbackName = "submission",
+  signal?: AbortSignal,
+): Promise<{ blob: Blob; filename: string }> {
+  const response = await lmsClient.get<Blob>(
+    `/submissions/${submissionId}/file`,
+    { responseType: "blob", signal },
+  );
+  const disposition = response.headers["content-disposition"] as string | undefined;
+  const encoded = disposition?.match(/filename\*=UTF-8''([^;]+)/i)?.[1];
+  const quoted = disposition?.match(/filename="?([^";]+)"?/i)?.[1];
+  const filename = encoded ? decodeURIComponent(encoded) : (quoted ?? fallbackName);
   return { blob: response.data, filename };
 }
 

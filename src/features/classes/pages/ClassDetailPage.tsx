@@ -15,7 +15,7 @@ import {
   Tag,
   Typography,
 } from "antd";
-import { ArrowLeftOutlined, CheckCircleOutlined, MessageOutlined, TeamOutlined } from "@ant-design/icons";
+import { ArrowLeftOutlined, MessageOutlined, ReadOutlined, TeamOutlined } from "@ant-design/icons";
 import { isAxiosError } from "axios";
 import { Link, useParams } from "react-router-dom";
 
@@ -225,13 +225,21 @@ export default function ClassDetailPage() {
         </Typography.Text>
       </div>
       <Collapse
-        items={outline.chapters.map((chapter) => ({
+        items={outline.chapters.map((chapter, chapterIndex) => ({
           key: chapter.chapter_id,
-          label: <strong>Chapter {chapter.sequence_order + 1} · {chapter.title}</strong>,
+          label: (
+            <strong>
+              {/^chapter\s+\d+/i.test(chapter.title.trim())
+                ? chapter.title
+                : `Chapter ${chapterIndex + 1} · ${chapter.title}`}
+            </strong>
+          ),
           children: chapter.lessons.length > 0 ? (
             chapter.lessons.flatMap((lesson) => [
               <div className="class-detail__lesson" key={lesson.lesson_id}>
-                <span className="class-detail__lesson-check"><CheckCircleOutlined /></span>
+                <span className="class-detail__lesson-check" aria-hidden="true">
+                  <ReadOutlined />
+                </span>
                 <Link to={`/classes/${classId}/lessons/${lesson.lesson_id}`}>{lesson.title}</Link>
                 {lesson.estimated_duration != null && (
                   <Tag variant="filled">{lesson.estimated_duration} mins</Tag>
@@ -310,6 +318,16 @@ export default function ClassDetailPage() {
               </div>
             </Card>
 
+            {classItem.status === "ARCHIVED" && (
+              <Alert
+                type="warning"
+                showIcon
+                title="This class is archived and read-only"
+                description="Enrollment changes, new quiz attempts, new assignment submissions, and new discussion posts are closed. Existing members can still review published content and historical records."
+                style={{ marginBottom: 16 }}
+              />
+            )}
+
             {membershipStatusError && (
               <Alert
                 type="warning"
@@ -323,34 +341,38 @@ export default function ClassDetailPage() {
               {membershipStatus === "ACTIVE" && (
                 <>
                   <Tag color="green">Enrolled</Tag>
-                  <Popconfirm
-                    title="Leave this class?"
-                    description="You will lose access to this class's learning content."
-                    okText="Leave"
-                    cancelText="Keep"
-                    disabled={joining}
-                    onConfirm={handleMembershipEnd}
-                  >
-                    <Button size="small" loading={joining}>Leave class</Button>
-                  </Popconfirm>
+                  {classItem.status !== "ARCHIVED" && (
+                    <Popconfirm
+                      title="Leave this class?"
+                      description="You will lose access to this class's learning content."
+                      okText="Leave"
+                      cancelText="Keep"
+                      disabled={joining}
+                      onConfirm={handleMembershipEnd}
+                    >
+                      <Button size="small" loading={joining}>Leave class</Button>
+                    </Popconfirm>
+                  )}
                 </>
               )}
               {membershipStatus === "PENDING" && (
                 <>
                   <Tag color="orange">Request pending</Tag>
-                  <Popconfirm
-                    title="Withdraw your join request?"
-                    description="You can submit a new request later."
-                    okText="Withdraw"
-                    cancelText="Keep"
-                    disabled={joining}
-                    onConfirm={handleMembershipEnd}
-                  >
-                    <Button size="small" loading={joining}>Withdraw request</Button>
-                  </Popconfirm>
+                  {classItem.status !== "ARCHIVED" && (
+                    <Popconfirm
+                      title="Withdraw your join request?"
+                      description="You can submit a new request later."
+                      okText="Withdraw"
+                      cancelText="Keep"
+                      disabled={joining}
+                      onConfirm={handleMembershipEnd}
+                    >
+                      <Button size="small" loading={joining}>Withdraw request</Button>
+                    </Popconfirm>
+                  )}
                 </>
               )}
-              {membershipStatus !== "ACTIVE" && membershipStatus !== "PENDING" && (
+              {membershipStatus !== "ACTIVE" && membershipStatus !== "PENDING" && classItem.status !== "ARCHIVED" && (
                 <Button
                   type="primary"
                   disabled={!membershipStatusAvailable || isFullOpenClass}

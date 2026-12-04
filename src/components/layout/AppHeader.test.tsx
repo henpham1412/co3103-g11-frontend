@@ -1,3 +1,4 @@
+import g11Mark from '@/assets/brand/g11-mark.svg'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
@@ -20,7 +21,9 @@ it.each([undefined, 'HTTPS://example.com/avatar.png', 'javascript:alert(1)'])('s
   const account = { ...validUser, fullName: 'Alex Morgan', profile: { avatarUrl } }
   const { logout } = renderHeader(account)
   const header = within(screen.getByRole('banner'))
-  expect(header.getByText('G11 LMS')).toBeInTheDocument()
+  const brand = header.getByRole('link', { name: 'G11 LMS home' })
+  expect(within(brand).getByText('G11 LMS')).toBeInTheDocument()
+  expect(within(brand).getByRole('presentation')).toHaveAttribute('src', g11Mark)
   const breadcrumb = header.getByRole('navigation', { name: 'Breadcrumb' })
   expect(breadcrumb).toHaveTextContent('Central Identity>Overview')
   const rootLink = within(breadcrumb).getByRole('link', { name: 'Central Identity' })
@@ -39,7 +42,7 @@ it.each([undefined, 'HTTPS://example.com/avatar.png', 'javascript:alert(1)'])('s
   expect(header.queryByRole('button', { name: 'Sign Out' })).not.toBeInTheDocument()
   expect(header.queryByText('My profile')).not.toBeInTheDocument()
   if (avatarUrl?.startsWith('HTTPS://')) {
-    const avatar = header.getByRole('presentation')
+    const avatar = within(profileButton).getByRole('presentation')
     expect(avatar).toHaveAttribute('src', 'https://example.com/avatar.png')
     expect(avatar).toHaveAttribute('referrerpolicy', 'no-referrer')
     fireEvent.error(avatar)

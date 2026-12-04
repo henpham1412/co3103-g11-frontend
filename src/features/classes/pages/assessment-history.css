@@ -1,0 +1,65 @@
+.assessment-history {
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: clamp(16px, 2.2vw, 32px);
+}
+
+.assessment-history__class-filter {
+  width: min(100%, 320px);
+}
+
+.assessment-history__results :is(th, td) {
+  overflow-wrap: anywhere;
+}
+
+.assessment-history__final {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+  font-size: 12px;
+}
+
+.assessment-history__final > span,
+.assessment-history__results .ant-tag {
+  white-space: nowrap;
+}
+
+.assessment-history__records {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.assessment-history__records > li {
+  padding: 16px;
+  border: 1px solid var(--g11-line, #dce3ed);
+  border-radius: 12px;
+  background: #f8faff;
+  overflow-wrap: anywhere;
+}
+
+.assessment-history__record-type { margin-bottom: 5px; }
+.assessment-history__records h3 { margin: 0 0 12px; font-size: 16px; }
+
+.assessment-history__record-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+  margin: 0;
+}
+
+.assessment-history__record-fields dt { margin-bottom: 3px; color: #52647c; font-size: 12px; }
+.assessment-history__record-fields dd { margin: 0; }
+.assessment-history__feedback { grid-column: 1 / -1; }
+.assessment-history__action { margin-top: 12px; }
+.assessment-history__action .ant-btn { min-height: 40px; }
+
+@media (max-width: 540px) {
+  .assessment-history__results > .ant-card-body { padding: 12px; }
+  .assessment-history__records > li { padding: 12px; }
+  .assessment-history__record-fields { grid-template-columns: minmax(0, 1fr); }
+}

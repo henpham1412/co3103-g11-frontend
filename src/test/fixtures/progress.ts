@@ -19,6 +19,10 @@ export function tutorProgress(classId = 'class-123'): TutorProgressResponse {
   return { class_id: classId, members: ['a', 'b'].map(id => ({ class_member_id: id, student_id: id,
     student_name: `Learner ${id}`, completed_lessons: 0, eligible_lessons: 2, progress_percentage: 0, status: 'IN_PROGRESS' })) }
 }
+export function tutorProgressWire(classId = 'class-123') {
+  const { members } = tutorProgress(classId)
+  return { class_id: classId, members: members.map(({ student_name, ...member }) => ({ ...member, full_name: student_name })) }
+}
 export function memberProgress(memberId = 'a', classId = 'class-123'): TutorMemberProgressResponse {
   return { ...classProgress(classId), class_member_id: memberId, student_id: memberId, membership_status: 'ACTIVE',
     assessment_outcomes: [{ attempt_id: `attempt-${memberId}`, class_id: classId, activity_id: 'activity-1', activity_title: `Quiz ${memberId}`,

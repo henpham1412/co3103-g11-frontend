@@ -34,14 +34,9 @@
 }
 
 .app-logo {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 8px;
-  background: #3459C7;
-  color: #fff;
-  font-size: 12px;
+  display: block;
+  width: 36px;
+  height: 36px;
 }
 
 .app-breadcrumb {

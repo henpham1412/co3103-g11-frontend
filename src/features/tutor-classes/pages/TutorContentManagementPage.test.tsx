@@ -116,7 +116,9 @@ function renderPage() {
 }
 
 async function openMaterialModal(name: string | RegExp) {
-  fireEvent.click(await screen.findByRole('button', { name }))
+  const button = await screen.findByRole('button', { name })
+  await waitFor(() => expect(button).toBeEnabled())
+  fireEvent.click(button)
   return screen.findByRole('dialog')
 }
 
@@ -208,6 +210,36 @@ describe('FE-5 tutor content management', { timeout: 30_000 }, () => {
     ))
   })
 
+  it('labels each reorder group and keeps first and last positions locked', async () => {
+    renderPage()
+    const chapter = await screen.findByRole('group', { name: 'Reorder Getting started' })
+    const lesson = screen.getByRole('group', { name: 'Reorder Your first program' })
+    const first = screen.getByRole('group', { name: 'Reorder Slides' })
+    const last = screen.getByRole('group', { name: 'Reorder Worksheet' })
+    expect(within(chapter).getAllByRole('button').every(button => button.hasAttribute('disabled'))).toBe(true)
+    expect(within(lesson).getAllByRole('button').every(button => button.hasAttribute('disabled'))).toBe(true)
+    expect(within(first).getByRole('button', { name: 'Move Slides up' })).toBeDisabled()
+    expect(within(first).getByRole('button', { name: 'Move Slides down' })).toBeEnabled()
+    expect(within(last).getByRole('button', { name: 'Move Worksheet up' })).toBeEnabled()
+    expect(within(last).getByRole('button', { name: 'Move Worksheet down' })).toBeDisabled()
+  })
+
+  it('sends ordered chapter and lesson ID lists through the existing reorder handlers', async () => {
+    const outline = outlineWith([
+      lessonWith([]),
+      { ...lessonWith([]), lesson_id: 'lesson-2', title: 'Next program', sequence_order: 1 },
+    ])
+    outline.chapters.push({ ...outline.chapters[0], chapter_id: 'chapter-2', title: 'Practice', sequence_order: 1, lessons: [] })
+    contentApi.getTutorOutline.mockResolvedValue(outline)
+    renderPage()
+    fireEvent.click(await screen.findByRole('button', { name: 'Move Getting started down' }))
+    await waitFor(() => expect(contentApi.reorderChapters).toHaveBeenCalledExactlyOnceWith('class-123', ['chapter-2', 'chapter-1']))
+    const lesson = await screen.findByRole('button', { name: 'Move Your first program down' })
+    await waitFor(() => expect(lesson).toBeEnabled())
+    fireEvent.click(lesson)
+    await waitFor(() => expect(contentApi.reorderLessons).toHaveBeenCalledExactlyOnceWith('chapter-1', ['lesson-2', 'lesson-1']))
+  })
+
   it('sends only the visibility field when republishing a chapter', async () => {
     renderPage()
     await screen.findByText(/Getting started/, {}, { timeout: 5000 })
@@ -269,16 +301,50 @@ describe('FE-5 tutor content management', { timeout: 30_000 }, () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
   })
 
-  it('links a lesson quiz to the FE-6 activity route', async () => {
+  it('links lesson quizzes and assignments to authorized Tutor routes instead of Student routes (F03)', async () => {
     const lesson = lessonWith([material({})])
-    lesson.activities = [{ activity_id: 'activity-1', title: 'Java basics check', activity_type: 'QUIZ', sequence_order: 0, status: 'PUBLISHED' }]
+    lesson.activities = [
+      { activity_id: 'activity-1', title: 'Java basics check', activity_type: 'QUIZ', sequence_order: 0, status: 'PUBLISHED' },
+      { activity_id: 'activity-2', title: 'Lab 1 Report', activity_type: 'ASSIGNMENT', sequence_order: 1, status: 'PUBLISHED' },
+    ]
     contentApi.getTutorOutline.mockResolvedValue(outlineWith([lesson]))
 
     renderPage()
 
-    expect(await screen.findByRole('link', { name: 'Open quiz · Java basics check' }, { timeout: 5000 })).toHaveAttribute(
+    expect(await screen.findByText('Java basics check', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Edit quiz' })).toHaveAttribute(
       'href',
-      '/classes/class-123/lessons/lesson-1/activities/activity-1',
+      '/tutor/classes/class-123/content/quiz/activity-1',
+    )
+    expect(screen.getByRole('link', { name: 'Edit assignment' })).toHaveAttribute(
+      'href',
+      '/tutor/classes/class-123/content/assignment/activity-2',
+    )
+    expect(screen.getByRole('link', { name: 'Grade' })).toHaveAttribute(
+      'href',
+      '/tutor/classes/class-123/content/assignment/activity-2/grade',
+    )
+    expect(document.querySelector('a[href^="/classes/class-123/lessons/"]')).toBeNull()
+  })
+
+  it('switches content management into read-only mode when the class is archived (F15)', async () => {
+    classApi.getClassDetails.mockResolvedValue({ ...classDetails, status: 'ARCHIVED' })
+    const lesson = lessonWith([material({})])
+    lesson.activities = [
+      { activity_id: 'activity-1', title: 'Java basics check', activity_type: 'QUIZ', sequence_order: 0, status: 'PUBLISHED' },
+    ]
+    contentApi.getTutorOutline.mockResolvedValue(outlineWith([lesson]))
+
+    renderPage()
+
+    expect(await screen.findByText('This class is archived and read-only', {}, { timeout: 5000 })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add Chapter/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add Lesson/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Add Material/ })).not.toBeInTheDocument()
+    expect(screen.getAllByRole('switch').every((el) => (el as HTMLButtonElement).disabled)).toBe(true)
+    expect(screen.getByRole('link', { name: 'View quiz & attempts' })).toHaveAttribute(
+      'href',
+      '/tutor/classes/class-123/content/quiz/activity-1',
     )
   })
 
@@ -451,3 +517,18 @@ describe('FE-5 tutor content management', { timeout: 30_000 }, () => {
     await waitFor(() => expect(contentApi.getTutorOutline.mock.calls.length).toBeGreaterThan(outlineCallsBefore))
   })
 })
+
+it("locks the header action until the current class status is verified", async () => {
+  let finish: (details: typeof classDetails) => void = () => {};
+  classApi.getClassDetails.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  renderPage();
+  const add = screen.getByRole("button", { name: /Add Chapter/ });
+  expect(add).toBeDisabled();
+  fireEvent.click(add);
+  expect(contentApi.createChapter).not.toHaveBeenCalled();
+  finish({ ...classDetails, status: "ARCHIVED" });
+  expect(await screen.findByText("This class is archived and read-only")).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /Add Chapter/ })).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Move Slides down" })).toBeDisabled();
+  expect(contentApi.createChapter).not.toHaveBeenCalled();
+});

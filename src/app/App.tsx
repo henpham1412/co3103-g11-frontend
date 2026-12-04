@@ -1,5 +1,5 @@
 import { useAuth } from '@/hooks/useAuth'
-import AdminEntry from '@/features/admin/AdminEntry'
+import LmsWorkspaceEntry from '@/features/auth/components/LmsWorkspaceEntry'
 
 export default function App() {
   const { state } = useAuth()
@@ -11,7 +11,7 @@ export default function App() {
     <>
       <section className="app-welcome" aria-labelledby="welcome-title">
         <h1 id="welcome-title">Welcome, {user.fullName}</h1>
-        <p>Your G11 LMS learning workspace is ready.</p>
+        <p>You are signed in to Central Identity.</p>
       </section>
       <div className="app-overview">
         <section className="app-card" aria-labelledby="session-title">
@@ -32,8 +32,9 @@ export default function App() {
         <section className="app-card" aria-labelledby="platform-title">
           <h2 id="platform-title">Platform status</h2>
           <p className="app-platform-status">Signed in</p>
-          <p>You have access to your authenticated workspace. Course and tutoring features will appear here as they become available.</p>
-          <AdminEntry />
+          <p>Manage your account from the profile menu.</p>
+          <h3>LMS workspace access</h3>
+          <LmsWorkspaceEntry />
         </section>
       </div>
     </>

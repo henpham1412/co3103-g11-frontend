@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 416 236" fill="none">
+    <defs><linearGradient id="g" x1="0" y1="5" x2="394" y2="236" gradientUnits="userSpaceOnUse"><stop stop-color="#453178"/><stop offset="1" stop-color="#9466cf"/></linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0v24" stroke="white" stroke-opacity=".12"/></pattern></defs>
+    <path d="M0 0h416v236H0z" fill="url(#g)"/><path d="M0 0h416v236H0z" fill="url(#grid)"/>
+    <path d="M0 143 416 20v46L0 192v-49Z" fill="#fff" opacity=".09"/>
+    <g stroke="#f4dcff" stroke-linejoin="round" stroke-linecap="round"><path d="m165 119 82-45 82 45-82 45-82-45Zm0 20 82 45 82-45m-164 20 82 45 82-45m-82-85v90m-48-63 83 44m-51-61 83 44" stroke-width="2.5"/></g><circle cx="112" cy="70" r="6" fill="#f4dcff"/><circle cx="383" cy="169" r="3" fill="#f4dcff"/></svg>

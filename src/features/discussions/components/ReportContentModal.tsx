@@ -93,9 +93,9 @@ function ReportSession({
           label="Reason"
           rules={[{ required: true, message: "Choose a reason for this report." }]}
         >
-          <Radio.Group>
+          <Radio.Group style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {REPORT_REASONS.map((reason) => (
-              <Radio key={reason.value} value={reason.value} style={{ display: "block", height: 32, lineHeight: "32px" }}>
+              <Radio key={reason.value} value={reason.value}>
                 {reason.label}
               </Radio>
             ))}

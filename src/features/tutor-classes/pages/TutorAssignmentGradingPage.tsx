@@ -19,6 +19,8 @@ import {
 } from "../api/tutorAssignmentApi";
 import { triggerBlobDownload } from "../../classes/api/assignmentApi";
 import type { AssignmentSubmission } from "../../classes/api/assignmentApi";
+import { useClassLifecycle } from "../../classes/hooks/useClassLifecycle";
+import ClassLifecycleNotice from "../../classes/components/ClassLifecycleNotice";
 
 const PAGE_SIZE = 20;
 
@@ -26,10 +28,15 @@ type GradeForm = { score: number; feedback?: string };
 
 export default function TutorAssignmentGradingPage() {
   const { classId = "", activityId = "" } = useParams();
+  return <TutorAssignmentGradingPageView key={JSON.stringify([classId, activityId])} classId={classId} activityId={activityId} />;
+}
+
+function TutorAssignmentGradingPageView({ classId, activityId }: { classId: string; activityId: string }) {
   const { message } = App.useApp();
 
   const assignmentIdRef = useRef<{ activityId: string; assignmentId: string } | undefined>(undefined);
   const [submissions, setSubmissions] = useState<SubmissionListItem[]>([]);
+  const lifecycle = useClassLifecycle(classId);
   const [page, setPage] = useState(1);
   const [totalItems, setTotalItems] = useState(0);
   const [loadingList, setLoadingList] = useState(true);
@@ -98,6 +105,7 @@ export default function TutorAssignmentGradingPage() {
   }, [selectedId, form, message]);
 
   async function handleGrade(values: GradeForm) {
+    if (!lifecycle.canWrite) return;
     if (!detail) return;
     setSaving(true);
     try {
@@ -147,6 +155,8 @@ export default function TutorAssignmentGradingPage() {
     }
   }
 
+  const { archived, canWrite } = lifecycle;
+
   return (
     <TutorWorkspaceLayout currentPage="Grading & Feedback">
       <main style={{ maxWidth: 1200, margin: "0 auto", padding: 32 }}>
@@ -157,6 +167,17 @@ export default function TutorAssignmentGradingPage() {
         <Typography.Paragraph type="secondary">
           Review submissions, assign scores, and provide feedback.
         </Typography.Paragraph>
+
+        <ClassLifecycleNotice {...lifecycle} />
+        {archived && (
+          <Alert
+            type="warning"
+            showIcon
+            title="This class is archived and read-only"
+            description="Grading changes are disabled while the class is archived. You can still inspect and download student submissions."
+            style={{ marginBottom: 16 }}
+          />
+        )}
 
         {listError && (
           <Alert type="error" showIcon title="Could not load submissions" description={listError}
@@ -202,6 +223,11 @@ export default function TutorAssignmentGradingPage() {
                           <Tag color="orange" style={{ marginLeft: 6 }}>
                             <ClockCircleOutlined /> Late
                           </Tag>
+                        )}
+                        {item.student_email && (
+                          <div style={{ fontSize: 12, color: "#64748b" }}>
+                            {item.student_email}
+                          </div>
                         )}
                         <div style={{ fontSize: 12, color: "#8c8c8c", marginTop: 2 }}>
                           {new Date(item.submitted_at).toLocaleString()}
@@ -263,7 +289,7 @@ export default function TutorAssignmentGradingPage() {
                   <FileOutlined style={{ fontSize: 24, color: "#1677ff" }} />
                   <div style={{ flex: 1 }}>
                     <Typography.Title level={4} style={{ margin: 0 }}>
-                      {submissions.find((s) => s.submission_id === selectedId)?.student_name ?? "Student"}
+                      {detail.student_name ?? submissions.find((s) => s.submission_id === selectedId)?.student_name ?? detail.student_id}
                       {" · "}
                       <Button
                         type="link"
@@ -275,6 +301,11 @@ export default function TutorAssignmentGradingPage() {
                         {detail.file_name}
                       </Button>
                     </Typography.Title>
+                    {(detail.student_email || submissions.find((s) => s.submission_id === selectedId)?.student_email) && (
+                      <Typography.Text type="secondary" style={{ display: "block", fontSize: 12 }}>
+                        {detail.student_email ?? submissions.find((s) => s.submission_id === selectedId)?.student_email}
+                      </Typography.Text>
+                    )}
                     <Typography.Text type="secondary" style={{ fontSize: 13 }}>
                       {detail.mime_type} · {(detail.size_bytes / 1024).toFixed(0)} KB
                       {" · Submitted "}
@@ -293,12 +324,12 @@ export default function TutorAssignmentGradingPage() {
                     type="success"
                     showIcon
                     title={`Already graded — Score: ${detail.score ?? "—"} / 100`}
-                    description="You can update the grade below."
+                    description={archived ? "Grading is read-only while the class is archived." : "You can update the grade below."}
                     style={{ marginBottom: 16 }}
                   />
                 )}
 
-                <Form form={form} layout="vertical" onFinish={handleGrade}>
+                <Form form={form} layout="vertical" disabled={!canWrite} onFinish={handleGrade}>
                   <Form.Item
                     name="score"
                     label="Score (0–100)"
@@ -317,7 +348,7 @@ export default function TutorAssignmentGradingPage() {
                     />
                   </Form.Item>
 
-                  <Button type="primary" htmlType="submit" loading={saving}>
+                  <Button type="primary" htmlType="submit" loading={saving} disabled={!canWrite}>
                     Save grade
                   </Button>
                 </Form>

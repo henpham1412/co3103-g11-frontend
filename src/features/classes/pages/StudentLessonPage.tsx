@@ -90,6 +90,15 @@ export default function StudentLessonPage() {
           <Link to={`/classes/${classId}`}><ArrowLeftOutlined /> {page.classItem.title}</Link>
           <span>/ {navigation.current.chapter_title}</span>
         </div>
+        {page.classItem.status === "ARCHIVED" && (
+          <Alert
+            type="warning"
+            showIcon
+            title="This class is archived and read-only"
+            description="Lesson completion updates, new attempts, and new submissions are disabled while archived. You can still review lesson materials."
+            style={{ marginBottom: 16 }}
+          />
+        )}
         <div className="student-lesson__heading">
           <div>
             <Typography.Title level={2}>{page.lesson.title}</Typography.Title>
@@ -99,7 +108,7 @@ export default function StudentLessonPage() {
               <span>{page.classItem.tutor.full_name} · {page.classItem.class_code}</span>
             </div>
           </div>
-          <span>Lesson {navigation.current.sequence_order + 1}</span>
+          <span>Lesson {navigation.lessonNumber ?? navigation.current.sequence_order + 1}</span>
         </div>
 
         <Link to={`/classes/${classId}/discussions?lesson_id=${encodeURIComponent(lessonId)}`}>

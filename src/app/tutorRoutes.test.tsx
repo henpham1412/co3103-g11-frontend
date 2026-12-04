@@ -38,12 +38,14 @@ describe('merged FE-4/FE-5/FE-6/FE-7/FE-10/FE-11 routes', () => {
     ['/tutor/notifications', NotificationsPage],
     ['/tutor/classes/class-123/discussions', DiscussionBoardPage],
     ['/tutor/classes/class-123/discussions/discussion-123', DiscussionThreadPage],
-  ])('keeps %s under the shared authentication and tutor guards', (path, component) => {
+  ])('keeps %s under the shared authentication and tutor guards', async (path, component) => {
     const matches = matchRoutes(router.routes, path as string)!
     const types = matches.map(({ route }) => isValidElement(route.element) ? route.element.type : null)
     expect(types.filter((type) => type === ProtectedRoute)).toHaveLength(1)
     expect(types.filter((type) => type === TutorRoute)).toHaveLength(1)
-    expect(types.at(-1)).toBe(component)
+    const route = matches.at(-1)!.route
+    const rendered = typeof route.lazy === 'function' ? (await route.lazy()).Component : types.at(-1)
+    expect(rendered).toBe(component)
   })
 
   it.each([
