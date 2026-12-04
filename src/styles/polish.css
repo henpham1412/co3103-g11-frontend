@@ -34,7 +34,14 @@
 .auth-illustration p { color: #e2e9ff; max-width: 38ch; margin: 9px 0 0; }
 @media (max-width: 790px) { .auth-main--illustrated { display: block; width: min(485px, calc(100% - 32px)); } .auth-illustration { display: none; } }
 @media (prefers-reduced-motion: reduce) {
-  :is(.student-workspace__nav-item, .tutor-workspace__nav-item, .ant-tabs-ink-bar, .ant-drawer-content-wrapper, .ant-modal, .ant-skeleton *) { transition: none !important; animation: none !important; }
+  :is(.student-workspace__nav-item, .tutor-workspace__nav-item, .ant-tabs-ink-bar, .ant-skeleton *) { transition: none !important; animation: none !important; }
+  /* Keep overlay completion events so Ant Design finishes opening, closing and focus restoration. */
+  :is(.ant-modal, .ant-modal-mask, .ant-drawer-content-wrapper, .ant-drawer-mask) {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-delay: 0ms !important;
+  }
   .ant-btn:active { translate: none; }
   .ant-message-success, .ant-alert-success { animation: none; }
 }

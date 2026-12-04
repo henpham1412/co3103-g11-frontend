@@ -1,8 +1,9 @@
 import { useContext, useEffect, useState } from "react";
-import { Alert, Button, Space, Spin } from "antd";
+import { Button, Spin } from "antd";
 import { Link, Outlet } from "react-router-dom";
 
 import { normalizeApiError } from "@/api/apiError";
+import WorkspaceAccessNotice from "@/components/layout/WorkspaceAccessNotice";
 import { AuthContext } from "@/features/auth/context/AuthContext";
 import { useLmsAccess } from "@/features/auth/context/LmsAccessContext";
 import { getTutorClasses } from "./api/tutorClassApi";
@@ -44,41 +45,33 @@ export default function TutorRoute() {
     }
     if (lmsAccess.status === "suspended") {
       return (
-        <main className="tutor-page">
-          <Alert
-            type="error"
-            showIcon
-            title="LMS account suspended"
-            description="Your local LMS access is suspended, so the tutor workspace is unavailable."
-            action={<Space><Link to="/">Account overview</Link>{logout && <Button size="small" onClick={() => void logout("signed-out")}>Sign out</Button>}</Space>}
-          />
-        </main>
+        <WorkspaceAccessNotice
+          type="error"
+          title="LMS account suspended"
+          description="Your local LMS access is suspended, so the tutor workspace is unavailable."
+        >
+          <Link to="/">Account overview</Link>
+          {logout && <Button size="small" onClick={() => void logout("signed-out")}>Sign out</Button>}
+        </WorkspaceAccessNotice>
       );
     }
     if (lmsAccess.status === "unprovisioned") {
       return (
-        <main className="tutor-page">
-          <Alert
-            type="warning"
-            showIcon
-            title="LMS access is not provisioned"
-            description="Your account does not have an active LMS role provisioned on this instance."
-            action={<Space><Link to="/">Account overview</Link>{logout && <Button size="small" onClick={() => void logout("signed-out")}>Sign out</Button>}</Space>}
-          />
-        </main>
+        <WorkspaceAccessNotice
+          type="warning"
+          title="LMS access is not provisioned"
+          description="Your account does not have an active LMS role provisioned on this instance."
+        >
+          <Link to="/">Account overview</Link>
+          {logout && <Button size="small" onClick={() => void logout("signed-out")}>Sign out</Button>}
+        </WorkspaceAccessNotice>
       );
     }
     if (lmsAccess.status === "error") {
       return (
-        <main className="tutor-page">
-          <Alert
-            type="error"
-            showIcon
-            title="Could not check tutor access"
-            description={lmsAccess.message}
-            action={<Button onClick={recheck}>Try again</Button>}
-          />
-        </main>
+        <WorkspaceAccessNotice type="error" title="Could not check tutor access" description={lmsAccess.message}>
+          <Button onClick={recheck}>Try again</Button>
+        </WorkspaceAccessNotice>
       );
     }
     if (lmsAccess.role !== "TUTOR") {
@@ -86,15 +79,14 @@ export default function TutorRoute() {
         ? { to: "/dashboard", label: "Open Student Workspace" }
         : { to: "/admin", label: "Open Administrator Workspace" };
       return (
-        <main className="tutor-page">
-          <Alert
-            type="warning"
-            showIcon
-            title="Tutor workspace is not available to your account"
-            description="The LMS did not grant this account the tutor role, so class management stays closed."
-            action={<Space><Link to={target.to}>{target.label}</Link><Link to="/">Account overview</Link></Space>}
-          />
-        </main>
+        <WorkspaceAccessNotice
+          type="warning"
+          title="Tutor workspace is not available to your account"
+          description="The LMS did not grant this account the tutor role, so class management stays closed."
+        >
+          <Link to={target.to}>{target.label}</Link>
+          <Link to="/">Account overview</Link>
+        </WorkspaceAccessNotice>
       );
     }
   }
@@ -107,29 +99,25 @@ export default function TutorRoute() {
 
   if (access === "denied") {
     return (
-      <main className="tutor-page">
-        <Alert
-          type="warning"
-          showIcon
-          title="Tutor workspace is not available to your account"
-          description="The LMS did not grant this account the tutor role, so class management stays closed."
-          action={<Link to="/">Account overview</Link>}
-        />
-      </main>
+      <WorkspaceAccessNotice
+        type="warning"
+        title="Tutor workspace is not available to your account"
+        description="The LMS did not grant this account the tutor role, so class management stays closed."
+      >
+        <Link to="/">Account overview</Link>
+      </WorkspaceAccessNotice>
     );
   }
 
   if (access === "error") {
     return (
-      <main className="tutor-page">
-        <Alert
-          type="error"
-          showIcon
-          title="Could not check tutor access"
-          description="The class list did not answer, so the tutor workspace stays closed."
-          action={<Button onClick={() => setAttempt((value) => value + 1)}>Try again</Button>}
-        />
-      </main>
+      <WorkspaceAccessNotice
+        type="error"
+        title="Could not check tutor access"
+        description="The class list did not answer, so the tutor workspace stays closed."
+      >
+        <Button onClick={() => setAttempt((value) => value + 1)}>Try again</Button>
+      </WorkspaceAccessNotice>
     );
   }
 

@@ -372,6 +372,18 @@ describe('FE-4 tutor class detail', () => {
     await waitFor(() => expect(tutorApi.getTutorClassMembers.mock.calls.length).toBeGreaterThan(rosterCallsBefore))
   })
 
+  it('cancels edited settings without a save and restores server values on reopen', async () => {
+    renderPage()
+    const edit = await screen.findByRole('button', { name: 'Edit Class Settings' })
+    fireEvent.click(edit)
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Unsaved class name' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel', exact: true }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(tutorApi.updateTutorClass).not.toHaveBeenCalled()
+    fireEvent.click(edit)
+    expect(await screen.findByLabelText('Title')).toHaveValue('Programming Foundations')
+  })
+
   it('keeps an invalid settings form from reaching the API', async () => {
     renderPage()
     await screen.findByText('Programming Foundations')
