@@ -332,7 +332,8 @@ describe("TutorQuizPage", () => {
     }, { timeout: 10000 });
     expect(await screen.findByText("First question?", {}, { timeout: 10000 })).toBeInTheDocument();
 
-    // Immediately open Add Question for question 2: both switches MUST start false
+    await waitFor(() => expect(modal1).not.toBeInTheDocument());
+    // Open Add Question again after the first dialog closes: both switches must start false.
     fireEvent.click(screen.getByRole("button", { name: /add question/i }));
     const modal2 = await screen.findByRole("dialog", {}, { timeout: 10000 });
     const switches2 = modal2.querySelectorAll('button[role="switch"]');

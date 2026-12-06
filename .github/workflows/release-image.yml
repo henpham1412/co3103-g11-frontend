@@ -3,6 +3,10 @@ name: Publish accepted frontend image
 on:
   workflow_dispatch:
     inputs:
+      approved_source_sha:
+        description: 'Exact reviewed commit of the main workflow dispatch'
+        required: true
+        type: string
       confirmation:
         description: 'Enter publish-reviewed to authorize this dispatch'
         required: true
@@ -27,10 +31,17 @@ jobs:
       group: ghcr-release
       cancel-in-progress: false
     env:
-      APPLICATION_SHA: 1af9ac5797458e9c99709a1b39983d80d4a2d94e
+      APPLICATION_SHA: ${{ inputs.approved_source_sha }}
       PUBLIC_ORIGIN: ${{ inputs.public_origin }}
       LMS_CLIENT_ID: g11-lms
     steps:
+      - name: Verify the approved source revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$APPLICATION_SHA" =~ ^[a-f0-9]{40}$ ]]
+          test "$APPLICATION_SHA" = "$GITHUB_SHA"
+
       - name: Checkout the accepted runtime source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -131,7 +131,11 @@ describe('FE-3 class catalog', () => {
     fireEvent.click(within(await cardOf('Course 1')).getByRole('button', { name: 'Join Class' }))
 
     expect(await screen.findByText('Enrollment policy changed.')).toBeInTheDocument()
-    const request = await screen.findByRole('button', { name: 'Request to Join' })
+    const request = await waitFor(() => {
+      const button = screen.getByRole('button', { name: 'Request to Join' })
+      expect(button).toBeEnabled()
+      return button
+    })
     expect(screen.getByText('7/20 Seats')).toBeInTheDocument()
     expect(api.membershipRequest).toHaveBeenCalledTimes(2)
     fireEvent.click(request)
