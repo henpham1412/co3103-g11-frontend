@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event'
 import { ConfigProvider } from 'antd'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { expect, it, vi } from 'vitest'
+import { expect, it, onTestFinished, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
 import { AuthContext } from '@/features/auth/context/AuthContext'
 import { authApi } from '@/api/authApi'
@@ -142,6 +142,11 @@ it.each([
     </ConfigProvider>,
   )
 
+  onTestFinished(() => {
+    view.unmount()
+    router.dispose()
+  })
+
   expect(await screen.findByRole('heading', { name: 'Sign In to G11 LMS' }, uiReady)).toBeInTheDocument()
   expect(router.state.location.pathname).toBe('/login')
   expect(router.state.location.state.from).toMatchObject({ pathname: '/', search: '?view=mine', hash: '#current' })
@@ -220,6 +225,4 @@ it.each([
   expect(localStorage.getItem(AUTH_SESSION_KEY)).toBeNull()
   expect(sessionStorage.getItem(AUTH_SESSION_KEY)).toBeNull()
   expect(screen.queryByRole('button', { name: 'Sign Out' })).not.toBeInTheDocument()
-  view.unmount()
-  router.dispose()
 })
